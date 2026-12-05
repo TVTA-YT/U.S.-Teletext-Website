@@ -550,14 +550,15 @@
                         <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12" id="recent-additions-column">
                             <h3 class="text-center display-6 fw-bold">New Viewable Samples</h3>
                             <p class="text-center">
-                                Click on the sample date to view images from each sample (teletext only). Scroll table to view more results.
+                                Click on the sample date to view each newly uploaded (or updated) teletext stream. Scroll table to view more
+                                results.
                             </p>
                             <div id="recent-viewable-samples"></div>
                         </div>
                         <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12" id="newest-viewable-teletext-column">
                             <h3 class="text-center display-6 fw-bold">25 Newest Additions</h3>
                             <p class="text-center">
-                                Click on the sample date to view each sample (teletext only). Scroll table to view more results.
+                                Click on the sample date to view images from each sample (teletext only). Scroll table to view more results.
                             </p>
                             <div id="recent-additions"></div>
                         </div>
@@ -740,50 +741,50 @@
                         </p>
                     </div>
                 </div>
-                <!-- Floating theme button, bottom-right -->
-                <button
-                    id="themeFab"
-                    type="button"
-                    class="btn btn-outline-secondary rounded-circle shadow"
-                    style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#themeOffcanvas"
-                    aria-controls="themeOffcanvas"
-                    title="Theme"
-                >
-                    <span class="theme-icon">
-                        <i class="bi bi-circle-half"></i>
-                    </span>
-                </button>
+            </section>
+            <!-- Floating theme button, bottom-right -->
+            <button
+                id="themeFab"
+                type="button"
+                class="btn btn-outline-secondary rounded-circle shadow"
+                style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#themeOffcanvas"
+                aria-controls="themeOffcanvas"
+                title="Theme"
+            >
+                <span class="theme-icon">
+                    <i class="bi bi-circle-half"></i>
+                </span>
+            </button>
 
-                <!-- Offcanvas panel -->
-                <div
-                    class="offcanvas offcanvas-end"
-                    tabindex="-1"
-                    id="themeOffcanvas"
-                    aria-labelledby="themeOffcanvasLabel"
-                    role="dialog"
-                    style="width: 260px"
-                >
-                    <div class="offcanvas-header">
-                        <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-                    </div>
-                    <div class="offcanvas-body">
-                        <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
-                                <i class="bi bi-brightness-high-fill"></i> Light
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
-                                <i class="bi bi-moon-fill"></i> Dark
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
-                                <i class="bi bi-display-fill"></i> Match system
-                            </button>
-                        </div>
+            <!-- Offcanvas panel -->
+            <div
+                class="offcanvas offcanvas-end"
+                tabindex="-1"
+                id="themeOffcanvas"
+                aria-labelledby="themeOffcanvasLabel"
+                role="dialog"
+                style="width: 260px"
+            >
+                <div class="offcanvas-header">
+                    <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                </div>
+                <div class="offcanvas-body">
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                            <i class="bi bi-brightness-high-fill"></i> Light
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                            <i class="bi bi-moon-fill"></i> Dark
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                            <i class="bi bi-display-fill"></i> Match system
+                        </button>
                     </div>
                 </div>
-            </section>
+            </div>
         </main>
         <footer class="end-footer text-center">
             <img src="images/NATA-Footer-Banner.png" alt="" class="mw-100" />

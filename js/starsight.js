@@ -106,7 +106,17 @@ async function loadData() {
         return null;
     }
     const response = await fetch(jsonUrl);
-    return response.json();
+    if (!response.ok) {
+        console.error(`Could not load ${jsonUrl}: HTTP ${response.status}`);
+        return null;
+    }
+    const text = await response.text();
+    try {
+        return JSON.parse(text);
+    } catch (err) {
+        console.error(`${jsonUrl} did not return JSON. Starts with: ${text.slice(0, 80)}`);
+        return null;
+    }
 }
 
 // ^ One EPG time slot is 30 minutes
@@ -853,6 +863,7 @@ loadData().then(data => {
     syncServiceColumnScroll();
     buildLookupMaps(data);
     setupProgramSearch(data);
+    if (window.setupStarSightTabs) setupStarSightTabs(data);
 
     // Create the clickable date, then show listings from the first date on load
     const dates = buildDaySelection(data);

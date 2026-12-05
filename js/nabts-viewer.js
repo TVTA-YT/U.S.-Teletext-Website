@@ -108,9 +108,12 @@
         // Receiver whose drawing times the page is played at, and whether lost data is rebuilt (decode-orc PR #328)
         pace: 'classic',
         reconstruct: true,
+        // Every record read, salvaged fragments too (records: those listed)
+        allRecords: null,
         // Pages whose digit keys run macros (games): whether the keys play the page, and the keys pressed so far
         playing: false,
-        gameKeys: []
+        gameKeys: [],
+        revealed: false
     };
 
     // Disable the checkbox for the animations if a user prefers reduced motion
@@ -130,14 +133,12 @@
     * Get only the short address (3 digits) and use it for page numbers
     * Group various versions of 1 address into subpages
     * Get the 3-digit page number; currently ignores pages with a long address (e.g. 0000500)
-    * Set the source name; read from the file
     */
     const toHex3 = (value) => value.toString(16).toUpperCase().padStart(3, '0');
     const firstTextLine = (record) => (record.text || '').split('\n').map((line) => line.trim()).find(Boolean) || '';
     const hasShortAddress = (record) => !record.long_form;
     const pageKey = (record) => `${record.channel}/${record.addr_text}`;
     const pageNumberOf = (record) => (hasShortAddress(record) ? record.addr_text : null);
-    const setSourceName = (fileName) => { if (fileName) byID('sourceName').textContent = fileName; };
 
     // & Load and apply metadata
     const applyMetadata = (metadata) => {
@@ -149,9 +150,8 @@
             document.title = `${metadata.title} - NABTS Viewer`;
         }
 
-        // Display contributor name and T33 filename if available
+        // Display contributor name if available
         if (metadata.contributor) byID('contributor-name').textContent = metadata.contributor;
-        if (metadata.fileName) setSourceName(metadata.fileName);
 
         // A sample with its own banner (e.g. the 1983 ExtraVision samples) replaces the service banner
         // * The IDs must match the <img> IDs in the HTML (lightImageBanner / darkImageBanner)
@@ -197,9 +197,6 @@
                 .then(applyMetadata)
                 .catch(() => { });
         }
-
-        // Show the file name on page load, which is the last part of the URL path. Don't include any URL query parameters
-        setSourceName(decodeURIComponent(streamURL.split('?')[0].split('/').pop()));
 
         // Fetch the stream. Display an error if something goes wrong
         try {
@@ -282,7 +279,10 @@
 
         try {
             // Choose one of the 2 and wait for the result
-            state.records = useWorker ? await decodeInWorker() : await decodeOnMainThread();
+            // Pages salvaged without their header (no page number, start missing) are not listed: they are kept
+            // only so a new interpretation can rebuild other pages from them
+            state.allRecords = useWorker ? await decodeInWorker() : await decodeOnMainThread();
+            state.records = state.allRecords.filter((record) => !record.identity_lost);
 
             // Fill in the page selection dropdown menu
             buildPageSelect();
@@ -561,6 +561,8 @@
         updateEntryDisplay();
         state.gameKeys = [];
         updatePlayKeys(record);
+        state.revealed = false;
+        updateReveal(record);
         startPlayback();
     };
 
@@ -697,7 +699,39 @@
     };
     const restartPage = () => {
         state.gameKeys = [];
+        state.revealed = false;
+        updateReveal(state.records[state.currentIndex]);
         startPlayback();
+    };
+
+    // & Reveal: the 1983 ExtraVision quizzes kept their answers in a transmit macro ("For answer, press REVEAL"),
+    // which a receiver drew only when its REVEAL key was pressed. The button appears on such pages, and R works too
+    const updateReveal = (record) => {
+        const button = document.querySelector('[data-command="reveal"]');
+        if (!button) return;
+        const has = !!(record && NABTS.hasReveal && NABTS.hasReveal(record));
+        button.hidden = !has;
+        button.setAttribute('aria-pressed', String(has && state.revealed));
+        button.classList.toggle('active', has && state.revealed);
+        button.innerHTML = has && state.revealed
+            ? '<i class="bi bi-eye-slash" aria-hidden="true"></i> Conceal'
+            : '<i class="bi bi-eye" aria-hidden="true"></i> Reveal';
+    };
+    const toggleReveal = () => {
+        const record = state.records[state.currentIndex];
+        if (!record || !NABTS.hasReveal || !NABTS.hasReveal(record)) { announce('This page has nothing to reveal.'); return; }
+        state.revealed = !state.revealed;
+        state.gameKeys = [];
+        updateReveal(record);
+        const page = state.revealed ? NABTS.revealPage(record, state.grid, { font: state.font, pace: state.pace }) : record.page;
+        if (!page) return;
+        // The page itself is already on the screen: only what the key calls up is drawn (the answers come in over it)
+        playPage(page);
+        stopAnimation();
+        if (state.revealed && drawInTimeCheckbox.checked) continueFrom(Math.min(record.page?.end || 0, state.player.end));
+        else { state.player.advance(null); continueFrom(state.player.end); }
+        renderFrame();
+        announce(state.revealed ? 'Revealed.' : 'Concealed.');
     };
 
     // & Functions for the "MORE" key seen on NABTS services
@@ -856,6 +890,20 @@
         const help = byID('moreHelp');
         (help || moreButton).after(row);
     }
+    // The Reveal key, under Redraw Page, shown only on pages that keep something for it; added here when the HTML has none
+    if (!document.querySelector('[data-command="reveal"]')) {
+        const anchor = document.querySelector('[data-command="replay"].w-100') || document.querySelector('[data-command="replay"]') || document.querySelector('.index-keys') || moreButton;
+        if (anchor) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-outline-primary w-100 mb-3';
+            button.dataset.command = 'reveal';
+            button.setAttribute('aria-pressed', 'false');
+            button.hidden = true;
+            button.innerHTML = '<i class="bi bi-eye" aria-hidden="true"></i> Reveal';
+            anchor.after(button);
+        }
+    }
 
     // & Full screen toggle
     // iPads before iPadOS 16.4 only have the webkit-prefixed calls, and iPhones can't show a page element full screen
@@ -902,6 +950,7 @@
         'master-index': pressMasterIndex,
         replay: restartPage,
         'play-keys': togglePlayKeys,
+        reveal: toggleReveal,
         'prev-page': () => stepPage(-1),
         'next-page': () => stepPage(1),
         'prev-subpage': () => stepSubpage(-1),
@@ -913,6 +962,12 @@
     // * "?.()" has been added as a failsafe in case a button with an unknown command causes an error
     for (const commandButton of document.querySelectorAll('[data-command]')) {
         commandButton.addEventListener('click', () => COMMANDS[commandButton.dataset.command]?.());
+    }
+
+    // Tell screen readers which key presses each keypad button (the shortcuts are handled further down)
+    const COMMAND_KEYS = { more: 'M', index: 'I', 'master-index': 'X', magazine: 'G', reveal: 'R' };
+    for (const [command, shortcut] of Object.entries(COMMAND_KEYS)) {
+        for (const button of document.querySelectorAll(`[data-command="${command}"]`)) button.setAttribute('aria-keyshortcuts', shortcut);
     }
 
     // & Mobile page number input
@@ -1029,7 +1084,7 @@
         const reinterpretKeepingRecord = () => {
             if (!state.records || !state.records.length) return;
             const currentName = state.currentIndex >= 0 ? NABTS.recordName(state.records[state.currentIndex]) : null;
-            NABTS.interpret(state.records, state.grid, { font: state.font, pace: state.pace, reconstruct: state.reconstruct });
+            NABTS.interpret(state.allRecords || state.records, state.grid, { font: state.font, pace: state.pace, reconstruct: state.reconstruct });
             const index = currentName ? indexOfRecordName(currentName) : 0;
             showRecord(Math.max(0, index), true);
         };
@@ -1173,6 +1228,10 @@
 
         // Standard keyboard shortcuts
         if (key === 'm' || key === 'M') { pressMore(); consume(); return; }
+        if (key === 'i' || key === 'I') { pressIndex(); consume(); return; }
+        if (key === 'x' || key === 'X') { pressMasterIndex(); consume(); return; }
+        if (key === 'z' || key === 'Z') { pressMagazine(); consume(); return; }
+        if (key === 'r' || key === 'R') { toggleReveal(); consume(); return; }
         if (key === '+' || key === '=') { stepPage(1); consume(); return; }
         if (key === '-' || key === '_') { stepPage(-1); consume(); return; }
         if (target === screenElement && SCREEN_KEYS[key]) {
@@ -1323,7 +1382,6 @@
             announce(pageInfo.textContent);
             return;
         }
-        setSourceName(file.name);
         const title = byID('sample-title');
         if (title) title.textContent = file.name.replace(/\.t33$/i, '').replace(/_/g, ' ');
         document.title = `${file.name} - NABTS Viewer`;

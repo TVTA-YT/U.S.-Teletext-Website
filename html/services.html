@@ -66,6 +66,53 @@
                 position: relative;
             }
 
+            .sample-availability-count-table th,
+            .sample-availability-count-table td {
+                min-width: 6.5rem;
+            }
+
+            .sample-availability-count-table .logo-heading img {
+                /* width: 100%; */
+                max-width: 8rem;
+            }
+
+            .logo-heading img {
+                display: block;
+                margin-inline: auto;
+            }
+
+            .logo-heading .dark-mode-image {
+                display: none;
+            }
+
+            [data-bs-theme="dark"] .logo-heading .light-mode-image {
+                display: none;
+            }
+
+            [data-bs-theme="dark"] .logo-heading .dark-mode-image {
+                display: block;
+            }
+
+            .keyfax-logo {
+                width: 90%;
+            }
+
+            .sss-logo {
+                width: 40%;
+            }
+
+            .tvo-logo {
+                width: 55%;
+            }
+
+            .wgn-logo {
+                width: 25%;
+            }
+
+            .wha-logo {
+                width: 45%;
+            }
+
             th,
             td {
                 background-color: transparent !important;
@@ -285,7 +332,7 @@
             </div>
             <div class="container pb-3">
                 <p class="fs-5">
-                    While teletext was not as popular in North America, a few teletext service were available. To search for archived
+                    While teletext was not as popular in North America, a few teletext services were available. To search for archived
                     teletext from any of these services, click on one below.
                 </p>
                 <div class="pt-4" id="sumbission-count">
@@ -300,63 +347,93 @@
                 </div>
                 <div class="pt-4 pb-4" id="sample-availability-count">
                     <p class="fs-3 text-center mb-0">Available Samples by Service</p>
-                    <p class="text-center">(scroll the table for more services)</p>
+                    <p class="text-center">(on mobile, scroll the table for more services)</p>
                     <div class="table-responsive">
                         <table class="table table-bordered text-center submission-count-table sample-availability-count-table">
                             <thead>
                                 <tr class="align-middle">
-                                    <th>Acquire</th>
-                                    <th>DaTaVizion</th>
-                                    <th>Edutel</th>
-                                    <th>Electra</th>
-                                    <th>ExtraVision</th>
-                                    <th>Keyfax</th>
-                                    <th>NBC Teletext</th>
-                                    <th>SSS Teletext</th>
-                                    <th>Virtext</th>
-                                    <th>Wisconsin Infotext</th>
+                                    <th class="logo-heading">
+                                        <img src="../images/Acquire_black.png" alt="" class="w-100 light-mode-image" />
+                                        <img src="../images/Acquire_yellow.png" alt="" class="w-100 dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/DaTaVizion_black.png" alt="" class="w-100 light-mode-image" />
+                                        <img src="../images/DaTaVizion_yellow.png" alt="" class="w-100 dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/TVO_black.png" alt="" class="tvo-logo light-mode-image" />
+                                        <img src="../images/TVO_yellow.png" alt="" class="tvo-logo dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/Electra_black.png" alt="" class="w-100 light-mode-image" />
+                                        <img src="../images/Electra_yellow.png" alt="" class="w-100 dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/ExtraVision_black.png" alt="" class="w-100 light-mode-image" />
+                                        <img src="../images/ExtraVision_yellow.png" alt="" class="w-100 dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/Keyfax_black.png" alt="" class="keyfax-logo light-mode-image" />
+                                        <img src="../images/Keyfax_yellow.png" alt="" class="keyfax-logo dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/NBC-Teletext_black.png" alt="" class="w-100 light-mode-image" />
+                                        <img src="../images/NBC-Teletext_yellow.png" alt="" class="w-100 dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/SSS_black.png" alt="" class="sss-logo light-mode-image" />
+                                        <img src="../images/SSS_yellow.png" alt="" class="sss-logo dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/WGN9_black.png" alt="" class="wgn-logo light-mode-image" />
+                                        <img src="../images/WGN9_yellow.png" alt="" class="wgn-logo dark-mode-image" />
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/WHA_black.png" alt="" class="wha-logo light-mode-image" />
+                                        <img src="../images/WHA_yellow.png" alt="" class="wha-logo dark-mode-image" />
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr class="table-row-color">
                                     <td>
-                                        <span class="sr-only">Available Acquire samples:</span>
+                                        <span class="visually-hidden">Available Acquire samples:</span>
                                         <span class="fw-bolder" id="acquire-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Data Vision samples:</span>
+                                        <span class="visually-hidden">Available Data Vision samples:</span>
                                         <span class="fw-bolder" id="datavizion-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Edutel samples:</span>
+                                        <span class="visually-hidden">Available Edutel samples:</span>
                                         <span class="fw-bolder" id="edutel-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Electra samples:</span>
+                                        <span class="visually-hidden">Available Electra samples:</span>
                                         <span class="fw-bolder" id="electra-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available ExtraVision samples:</span>
+                                        <span class="visually-hidden">Available ExtraVision samples:</span>
                                         <span class="fw-bolder" id="extravision-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Keyfax samples:</span>
+                                        <span class="visually-hidden">Available Keyfax samples:</span>
                                         <span class="fw-bolder" id="keyfax-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available NBC Teletext samples:</span>
+                                        <span class="visually-hidden">Available NBC Teletext samples:</span>
                                         <span class="fw-bolder" id="nbc-teletext-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available SSS Teletext samples:</span>
+                                        <span class="visually-hidden">Available SSS Teletext samples:</span>
                                         <span class="fw-bolder" id="sss-teletext-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available VirText samples:</span>
+                                        <span class="visually-hidden">Available VirText samples:</span>
                                         <span class="fw-bolder" id="virtext-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Wisconsin Info Text (teletext) samples:</span>
+                                        <span class="visually-hidden">Available Wisconsin Info Text (teletext) samples:</span>
                                         <span class="fw-bolder" id="wisconsin-infotext-teletext-count"></span>
                                     </td>
                                 </tr>

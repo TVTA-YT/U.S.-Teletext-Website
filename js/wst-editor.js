@@ -122,6 +122,173 @@ const ROW_NUMBER_CURRENT_COLOR = "#ffffff";
 const HIGHLIGHT_ROW_DIFFERS_FROM_FINAL = "#ffc107";
 
 const isControlCode = byteValue => byteValue < FIRST_PRINTABLE_BYTE;
+
+// ^ Showing control codes: an empty cell holding a control code shows its hex value in large characters, with no shading (as the Teletext Archive's site does)
+// * Text and graphics cells (including ones filled by Hold Graphics) are left as they are
+// * Text and graphics colors (00-07, 10-17) aren't shown: they're the color codes that can be inserted under the windows
+// * The code is written in the site's font (Open Sans), as tall as the cell allows and narrowed to fit its width, with no smoothing
+const CONTROL_CODE_FONT = '600 15px "Open Sans", sans-serif';
+const LABEL_INK_THRESHOLD = 110;    // pixels at least this opaque are drawn, the rest are left out (a little under half keeps thin strokes whole)
+
+// & Black or white, whichever reads better on a color
+function labelColorFor(shade) {
+    const digits = shade.length === 4 ? [...shade.slice(1)].map(digit => digit + digit) : [shade.slice(1, 3), shade.slice(3, 5), shade.slice(5, 7)];
+    const [red, green, blue] = digits.map(digit => parseInt(digit, 16));
+    return 0.299 * red + 0.587 * green + 0.114 * blue > 140 ? "#000" : "#fff";
+}
+
+// ^ Crisp text: text drawn with every pixel either fully ink or fully clear, with no gray edges
+// * Used for the labels on control-code cells, and in the editing windows (crispText) for every character and the row numbers
+// * Each piece of text is drawn once into a small image at the canvas's pixel size, then copied in pixel for pixel
+const CRISP_INK_THRESHOLD = 128;
+const crispTextCache = new Map();
+
+// & An image of some text: an area width x height (in page pixels) drawn at pixelWidth x pixelHeight screen pixels, with no smoothing
+// * x, y, align and baseline place the text inside the area as fillText would; threshold is how opaque a pixel must be to count as ink
+function crispTextImage({ text, font, color, width, height, pixelWidth, pixelHeight, x, y, align = "center", baseline = "alphabetic", maxWidth, threshold = CRISP_INK_THRESHOLD }) {
+    const key = [text, font, color, width, height, pixelWidth, pixelHeight, x, y, align, baseline, maxWidth, threshold].join("|");
+    if (crispTextCache.has(key)) return crispTextCache.get(key);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    const context = canvas.getContext("2d");
+    if (!context?.getImageData || canvas.width === 0 || canvas.height === 0) return null;
+
+    context.scale(pixelWidth / width, pixelHeight / height);
+    context.font = font;
+    context.textAlign = align;
+    context.textBaseline = baseline;
+    context.fillStyle = color;
+    if (maxWidth) context.fillText(text, x, y, maxWidth);
+    else context.fillText(text, x, y);
+
+    // Every pixel is either fully ink, in the text's own color, or fully clear
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = image.data;
+    const probe = document.createElement("canvas").getContext("2d");
+    probe.fillStyle = color;
+    const hex = probe.fillStyle;   // the browser's #rrggbb form of the color
+    const [red, green, blue] = [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+    for (let index = 0; index < pixels.length; index += 4) {
+        const isInk = pixels[index + 3] >= threshold;
+        pixels[index] = red;
+        pixels[index + 1] = green;
+        pixels[index + 2] = blue;
+        pixels[index + 3] = isInk ? 255 : 0;
+    }
+    context.putImageData(image, 0, 0);
+    crispTextCache.set(key, canvas);
+    return canvas;
+}
+
+// & Where an area lands on the canvas, rounded to whole screen pixels: { left, top, width, height } in canvas pixels
+// * Read from the canvas's transform, so it allows for its scale, the row-number gutter and double height
+function snappedArea(context, left, top, width, height) {
+    const matrix = currentMatrix(context);
+    const x0 = Math.round(matrix.a * left + matrix.e);
+    const y0 = Math.round(matrix.d * top + matrix.f);
+    const x1 = Math.round(matrix.a * (left + width) + matrix.e);
+    const y1 = Math.round(matrix.d * (top + height) + matrix.f);
+    return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+// & The canvas's current scale and offset: kept track of on the editing windows (see snapRectanglesToPixels), as asking the canvas
+// & for it on every cell is slow, particularly in Safari and Firefox
+const currentMatrix = context => context.trackedMatrix ?? context.getTransform();
+
+// & Draw crisp text into place, made at exactly the number of screen pixels it covers, so it lands pixel for pixel
+function drawCrispText(context, left, top, width, height, options) {
+    if (!context.trackedMatrix && !context.getTransform) return false;
+    const area = snappedArea(context, left, top, width, height);
+    if (area.width <= 0 || area.height <= 0) return true;
+    const image = crispTextImage({ ...options, width, height, pixelWidth: area.width, pixelHeight: area.height });
+    if (!image) return false;
+    const { a: scaleX, d: scaleY, e: offsetX, f: offsetY } = currentMatrix(context);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, (area.left - offsetX) / scaleX, (area.top - offsetY) / scaleY, area.width / scaleX, area.height / scaleY);
+    return true;
+}
+
+// & Make a canvas's rectangles land on whole screen pixels, so a page drawn at a scale like 1.5 has no blended edges between cells
+// * Only for the editing windows (crispText); everything else draws as usual
+function snapRectanglesToPixels(context) {
+    if (context.trackedMatrix) return;   // set up once per canvas
+
+    // Keep track of the transform (only scaling and moving are used here), so it never has to be asked for
+    const original = {
+        save: context.save.bind(context), restore: context.restore.bind(context), translate: context.translate.bind(context),
+        scale: context.scale.bind(context), setTransform: context.setTransform.bind(context)
+    };
+    const saved = [];
+    context.trackedMatrix = { a: 1, d: 1, e: 0, f: 0 };
+    context.save = () => { saved.push({ ...context.trackedMatrix }); original.save(); };
+    context.restore = () => { if (saved.length) context.trackedMatrix = saved.pop(); original.restore(); };
+    context.translate = (x, y) => {
+        const matrix = context.trackedMatrix;
+        context.trackedMatrix = { ...matrix, e: matrix.e + matrix.a * x, f: matrix.f + matrix.d * y };
+        original.translate(x, y);
+    };
+    context.scale = (x, y) => {
+        const matrix = context.trackedMatrix;
+        context.trackedMatrix = { ...matrix, a: matrix.a * x, d: matrix.d * y };
+        original.scale(x, y);
+    };
+    context.setTransform = (a, b, c, d, e, f) => {
+        context.trackedMatrix = { a, d, e, f };
+        original.setTransform(a, b, c, d, e, f);
+    };
+
+    const fillRect = context.fillRect.bind(context);
+    const strokeRect = context.strokeRect.bind(context);
+    // The rounded corners are turned back into page coordinates, so the transform never has to change (this runs for every cell)
+    context.fillRect = (left, top, width, height) => {
+        const { a: scaleX, d: scaleY, e: offsetX, f: offsetY } = context.trackedMatrix;
+        const x0 = Math.round(scaleX * left + offsetX);
+        const y0 = Math.round(scaleY * top + offsetY);
+        const x1 = Math.round(scaleX * (left + width) + offsetX);
+        const y1 = Math.round(scaleY * (top + height) + offsetY);
+        fillRect((x0 - offsetX) / scaleX, (y0 - offsetY) / scaleY, (x1 - x0) / scaleX, (y1 - y0) / scaleY);
+    };
+
+    // Outlines (cursor, selection, row outlines): the line is a whole number of pixels wide and sits inside the rectangle's pixels
+    context.strokeRect = (left, top, width, height) => {
+        const scale = context.trackedMatrix.a;
+        const lineWidth = Math.max(1, Math.round(context.lineWidth * scale));
+        const outer = snappedArea(context, left - context.lineWidth / 2, top - context.lineWidth / 2, width + context.lineWidth, height + context.lineWidth);
+        const dashes = context.getLineDash().map(length => Math.max(1, Math.round(length * scale)));
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.lineWidth = lineWidth;
+        context.setLineDash(dashes);
+        strokeRect(outer.left + lineWidth / 2, outer.top + lineWidth / 2, outer.width - lineWidth, outer.height - lineWidth);
+        context.restore();
+    };
+}
+
+// & How many screen pixels the canvas shows per page pixel (its displayed size, allowing for high-resolution screens)
+// * A canvas that the page's CSS doesn't size is given its usual size first, so drawing it with more pixels doesn't make it bigger
+function screenScaleOf(canvas, drawingWidth) {
+    if (!canvas.getBoundingClientRect || typeof getComputedStyle !== "function") return 1;
+    // The width the resize observer last saw saves measuring the page's layout on every redraw
+    if (canvas.displayedWidth === undefined) {
+        if (!canvas.style.width && parseFloat(getComputedStyle(canvas).width) === canvas.width) canvas.style.width = `${drawingWidth}px`;
+        canvas.displayedWidth = canvas.getBoundingClientRect().width;
+    }
+    const displayedWidth = canvas.displayedWidth;
+    return displayedWidth > 0 ? displayedWidth * (window.devicePixelRatio || 1) / drawingWidth : 1;
+}
+
+// & Write a control code's hex value over its empty cell, in black or white, whichever shows up on the cell's background
+// * The label is drawn crisp everywhere, as it's only shown while editing
+function drawControlCodeCell(context, left, top, byteValue, backgroundColor) {
+    drawCrispText(context, left, top, CELL_WIDTH, CELL_HEIGHT, {
+        text: byteValue.toString(16).toUpperCase().padStart(2, "0"),
+        font: CONTROL_CODE_FONT, color: labelColorFor(PALETTE[backgroundColor]),
+        x: CELL_WIDTH / 2, y: CELL_HEIGHT / 2, baseline: "middle", maxWidth: CELL_WIDTH,
+        threshold: LABEL_INK_THRESHOLD
+    });
+}
 const isAlphaColorCode = byteValue => byteValue >= ControlCode.ALPHA_BLACK && byteValue <= ControlCode.ALPHA_WHITE;
 const isMosaicColorCode = byteValue => byteValue >= ControlCode.MOSAIC_BLACK && byteValue <= ControlCode.MOSAIC_WHITE;
 
@@ -169,6 +336,9 @@ function drawMosaicCharacter(context, left, top, byteValue, color, isSeparated) 
 // & Draw the cell
 // * backgroundRows: how many rows tall the background is (2 on a double-height row, so the row below takes the colors of the row above)
 // * isDoubleHeight: stretch the character itself over two rows
+// ^ Set by drawPage while it draws with crispText on (the editing windows): characters are drawn with no smoothing
+let isDrawingCrisp = false;
+
 function drawCell(context, left, top, byteValue, foregroundColor, backgroundColor, isMosaic, isSeparated, backgroundRows = 1, isDoubleHeight = false) {
     context.fillStyle = PALETTE[backgroundColor];
     context.fillRect(left, top, CELL_WIDTH, CELL_HEIGHT * backgroundRows);
@@ -182,7 +352,10 @@ function drawCell(context, left, top, byteValue, foregroundColor, backgroundColo
 
     if (isMosaic && isMosaicShape(byteValue)) {
         drawMosaicCharacter(context, 0, 0, byteValue, PALETTE[foregroundColor], isSeparated);
-    } else {
+    } else if (!(isDrawingCrisp && drawCrispText(context, 0, 0, CELL_WIDTH, CELL_HEIGHT, {
+        text: characterForByte(byteValue), font: viewerFont.css, color: PALETTE[foregroundColor],
+        x: CELL_WIDTH / 2, y: viewerFont.baseline
+    }))) {
         context.fillStyle = PALETTE[foregroundColor];
         context.fillText(characterForByte(byteValue), CELL_WIDTH / 2, viewerFont.baseline);
     }
@@ -266,7 +439,8 @@ function prepareCanvasContext(canvas) {
 }
 
 // & Draw one row. With useDoubleHeight, a row containing Double Height (0D) is drawn two rows tall and the function returns true so the caller skips the row below, as a TV does
-function drawRow(context, rowBytes, top, revealConcealed, useDoubleHeight = false) {
+// * showControlCodes: write each empty control-code cell's code in it (see drawControlCodeCell)
+function drawRow(context, rowBytes, top, revealConcealed, useDoubleHeight = false, showControlCodes = false) {
     let foregroundColor = WHITE;
     let backgroundColor = BLACK;
     let isMosaic = false;
@@ -302,6 +476,7 @@ function drawRow(context, rowBytes, top, revealConcealed, useDoubleHeight = fals
                 drawCell(context, left, top, heldByte, foregroundColor, backgroundColor, true, heldSeparated, backgroundRows, isDoubleHeight);
             } else {
                 drawCell(context, left, top, SPACE, foregroundColor, backgroundColor, false, false, backgroundRows);
+                if (showControlCodes && !isAlphaColorCode(byteValue) && !isMosaicColorCode(byteValue)) drawControlCodeCell(context, left, top, byteValue, backgroundColor);
             }
 
             // Set-after codes take effect from the next cell. Switching between text and graphics forgets the held block
@@ -345,14 +520,20 @@ function drawRow(context, rowBytes, top, revealConcealed, useDoubleHeight = fals
 }
 
 // & Numbers 0–24 down the gutter; the current row's number is brighter
-function drawRowNumbers(context, currentRow) {
+function drawRowNumbers(context, currentRow, crisp = false) {
     context.save();
     context.font = ROW_NUMBER_FONT;
     context.textAlign = "right";
     context.textBaseline = "middle";
     for (let rowNumber = 0; rowNumber < ROW_COUNT; rowNumber++) {
-        context.fillStyle = rowNumber === currentRow ? ROW_NUMBER_CURRENT_COLOR : ROW_NUMBER_COLOR;
-        context.fillText(String(rowNumber), ROW_NUMBER_GUTTER_WIDTH - 5, rowNumber * CELL_HEIGHT + CELL_HEIGHT / 2);
+        const color = rowNumber === currentRow ? ROW_NUMBER_CURRENT_COLOR : ROW_NUMBER_COLOR;
+        const top = rowNumber * CELL_HEIGHT;
+        if (crisp && drawCrispText(context, 0, top, ROW_NUMBER_GUTTER_WIDTH, CELL_HEIGHT, {
+            text: String(rowNumber), font: ROW_NUMBER_FONT, color,
+            x: ROW_NUMBER_GUTTER_WIDTH - 5, y: CELL_HEIGHT / 2, align: "right", baseline: "middle"
+        })) continue;
+        context.fillStyle = color;
+        context.fillText(String(rowNumber), ROW_NUMBER_GUTTER_WIDTH - 5, top + CELL_HEIGHT / 2);
     }
     context.restore();
 }
@@ -368,23 +549,69 @@ function drawPage(canvas, pageRows, options = {}) {
         showRowNumbers = false,
         scale = 1,  // 2 draws everything twice the size (e.g. for PNG export)
         doubleHeight = false,  // Draw Double Height text as a TV would; the row below it is hidden. Off while editing so every row stays visible
-        misspellings = []  // Words to underline: { row, startColumn, endColumn }
+        misspellings = [],  // Words to underline: { row, startColumn, endColumn }
+        changedCells = [],  // Cells edited by hand: { row, column }
+        showControlCodes = false,  // Write the code in each empty control-code cell
+        crispText = false   // No smoothing on characters, row numbers or underlines (the editing windows). PNG export keeps the usual drawing
     } = options;
+    isDrawingCrisp = crispText;
+
+    // The page is shown larger than it's drawn (by the page's CSS, and on high-resolution screens), and the browser smooths it as it
+    // scales it up, which blurs every edge again. "pixelated" makes it scale by repeating pixels instead
+    // Better still, the editing windows are drawn with as many pixels as they're shown with, so nothing is scaled at all
+    // (pixelated only covers a pixel left over from rounding)
+    let drawScale = scale;
+    if (crispText && canvas.style) {
+        canvas.style.imageRendering = "pixelated";
+        drawScale = screenScaleOf(canvas, (showRowNumbers ? ROW_NUMBER_GUTTER_WIDTH : 0) + PAGE_WIDTH);
+    }
+    try {
+        drawPageContents(canvas, pageRows, {
+            ...options, highlightMissingRows, revealConcealed, cursor, rowOutlines, selection, pastePreview,
+            showRowNumbers, scale: drawScale, doubleHeight, misspellings, changedCells, showControlCodes, crispText
+        });
+    } finally {
+        isDrawingCrisp = false;
+    }
+}
+
+function drawPageContents(canvas, pageRows, options) {
+    const { highlightMissingRows, revealConcealed, cursor, rowOutlines, selection, pastePreview, showRowNumbers, scale, doubleHeight,
+        misspellings, changedCells, showControlCodes, crispText } = options;
 
     const gutterWidth = showRowNumbers ? ROW_NUMBER_GUTTER_WIDTH : 0;
     const drawingWidth = gutterWidth + PAGE_WIDTH;
     const drawingHeight = ROW_COUNT * CELL_HEIGHT;
-    canvas.width = drawingWidth * scale;
-    canvas.height = drawingHeight * scale;
+    // Resizing a canvas throws away its pixels and settings, which is slow at screen size, so the editing windows only resize when
+    // their size changes; otherwise their settings are put back to the start (the whole page is painted over below)
+    const pixelWidth = Math.round(drawingWidth * scale);
+    const pixelHeight = Math.round(drawingHeight * scale);
+    const keepsSize = crispText && canvas.width === pixelWidth && canvas.height === pixelHeight;
+    if (!keepsSize) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+    }
+
+    // The size of the page drawn, so a pointer position can be turned into a cell whatever the scale
+    canvas.pageWidth = drawingWidth;
+    canvas.pageHeight = drawingHeight;
     const context = prepareCanvasContext(canvas);
+    if (crispText) snapRectanglesToPixels(context);
+    if (keepsSize) {
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.globalAlpha = 1;
+        context.lineWidth = 1;
+        context.setLineDash([]);
+        context.imageSmoothingEnabled = true;
+    }
 
     // Everything below is drawn at the page size and is sharply scaled up
-    context.scale(scale, scale);
+    context.scale(canvas.width / drawingWidth, canvas.height / drawingHeight);
     context.fillStyle = "#000";
     context.fillRect(0, 0, drawingWidth, drawingHeight);
 
     if (showRowNumbers) {
-        drawRowNumbers(context, cursor?.row ?? selection?.endRow ?? null);
+        drawRowNumbers(context, cursor?.row ?? selection?.endRow ?? null, crispText);
 
         // Everything below is drawn in page coordinates
         context.translate(gutterWidth, 0);
@@ -404,7 +631,8 @@ function drawPage(canvas, pageRows, options = {}) {
 
         const drewTwoRows = drawRow(context, rowBytes, top, revealConcealed,
             doubleHeight && canUseDoubleHeight(rowNumber)
-            && (startsWithDoubleHeight(rowBytes) || isRowFreeForDoubleHeight(pageRows[rowNumber + 1], rowBytes)));
+            && (startsWithDoubleHeight(rowBytes) || isRowFreeForDoubleHeight(pageRows[rowNumber + 1], rowBytes)),
+            showControlCodes);
 
         if (rowOutlines[rowNumber]) {
             context.strokeStyle = rowOutlines[rowNumber];
@@ -414,6 +642,12 @@ function drawPage(canvas, pageRows, options = {}) {
 
         // The row below a double-height row is covered by its bottom half
         if (drewTwoRows) rowNumber++;
+    }
+
+    // Edited characters are tinted, under the selection and cursor
+    if (changedCells.length > 0) {
+        context.fillStyle = CHANGED_CELL_COLOR;
+        changedCells.forEach(({ row, column }) => context.fillRect(column * CELL_WIDTH, row * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT));
     }
 
     if (selection) {
@@ -440,22 +674,50 @@ function drawPage(canvas, pageRows, options = {}) {
         context.restore();
     }
 
-    misspellings.forEach(word => drawSpellingUnderline(context, word));
+    misspellings.forEach(word => drawSpellingUnderline(context, word, crispText));
 
     if (cursor) {
-        context.strokeStyle = "#fff";
+        context.strokeStyle = CURSOR_COLOR;
         context.lineWidth = 2;
         context.strokeRect(cursor.column * CELL_WIDTH + 1, cursor.row * CELL_HEIGHT + 1, CELL_WIDTH - 2, CELL_HEIGHT - 2);
     }
 }
 
+// ^ Colors for the final page while editing
+const CURSOR_COLOR = "#ff00ff";                      // Magenta outline
+const CHANGED_CELL_COLOR = "rgba(255, 160, 0, .45)";   // Orange tint over each edited character
+
+// & Cells of the final page that differ from what the entry started with: changed characters, and every cell of a row that was
+// & added where none was received. A row that was cleared shows as missing instead
+function changedCellsOf(finalRows, startingRows) {
+    const cells = [];
+    for (let row = 0; row < ROW_COUNT; row++) {
+        const finalRow = finalRows[row];
+        if (!finalRow) continue;
+        const startingRow = startingRows[row];
+        for (let column = 0; column < COLUMN_COUNT; column++) {
+            if (!startingRow || (finalRow[column] & SEVEN_BIT_MASK) !== (startingRow[column] & SEVEN_BIT_MASK)) cells.push({ row, column });
+        }
+    }
+    return cells;
+}
+
 // & Red wavy line along the bottom of a misspelled word
 const SPELLING_UNDERLINE_COLOR = "#ff4d4f";
-function drawSpellingUnderline(context, { row, startColumn, endColumn }) {
+function drawSpellingUnderline(context, { row, startColumn, endColumn }, crisp = false) {
     const left = startColumn * CELL_WIDTH;
     const right = (endColumn + 1) * CELL_WIDTH;
     const baseline = (row + 1) * CELL_HEIGHT - 2;
     context.save();
+
+    // Crisp: the same zigzag made of whole-pixel steps, 2 pixels up then 2 down
+    if (crisp) {
+        context.fillStyle = SPELLING_UNDERLINE_COLOR;
+        for (let x = left, up = true; x < right; x += 2, up = !up) context.fillRect(x, baseline - (up ? 2 : 1), Math.min(2, right - x), 1);
+        context.restore();
+        return;
+    }
+
     context.strokeStyle = SPELLING_UNDERLINE_COLOR;
     context.lineWidth = 1.5;
     context.beginPath();
@@ -646,6 +908,8 @@ const editorState = {
     removalSteps: [],                    // * Each removal's keys, newest last, so they can be restored one step at a time. Also logs entries removed from the list (pages to not be exported)
     checkedPageKeys: new Set(),          // * Entries ticked in the page list for "Remove checked"
     lastCheckedIndex: null,              // * For shift-click range selection
+    sportScreenSchemes: new Map(),       // * Entry key: { scheme, wholeFooter } of a subscription page that was unscrambled, to scramble it again the same way
+    startingRows: [],                    // * The selected entry's final page before any editing, to highlight what's been changed
     editedPageRows: new Map(),           // * Entry key: its final final page that's kept when switching pages
     sourceFileName: "",
     hasUnsavedChanges: false,            // * Set by any change, cleared by "Save Work" or opening a file
@@ -658,6 +922,46 @@ const editorState = {
 const MAX_UNDO_STEPS = 200;
 
 const getElement = id => document.getElementById(id);
+
+// ^ The page list can hold thousands of entries (about 9,700 on 1993-01-31). Containing it keeps a change elsewhere on the page (a
+// ^ typed character) from making the browser lay out the whole list again. (Skipping entries out of view with content-visibility
+// ^ was tried too, and cost more than it saved)
+(() => {
+    const style = document.createElement("style");
+    style.textContent = `
+        #pageList { contain: content; }
+        #versionStrip { contain: content; }`;
+    document.head?.append(style);
+})();
+
+// & The line under the windows that says what the control code under the pointer (or the cursor) does
+// * Added after the clipboard line, with the same look, when the page doesn't have one of its own (<p id="codeInfo"></p>)
+function addControlCodeInfo() {
+    const line = document.createElement("p");
+    line.id = "codeInfo";
+    const clipboardLine = getElement("clipInfo");
+    if (clipboardLine) {
+        line.className = clipboardLine.className;
+        clipboardLine.after(line);
+    } else {
+        document.body.append(line);
+    }
+    return line;
+}
+
+// & The "Show control codes" checkbox, added next to "Reveal concealed" when the page doesn't have one of its own
+// * To place it yourself, add <label><input type="checkbox" id="optControlCodes"> Show control codes</label> to the HTML
+function addControlCodesOption() {
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = "optControlCodes";
+    const label = document.createElement("label");
+    label.append(checkbox, " Show control codes");
+    const reveal = getElement("optReveal");
+    const revealLabel = reveal?.closest("label") ?? reveal?.parentElement;
+    if (revealLabel) revealLabel.after(" ", label);
+    return checkbox;
+}
 
 // Page elements
 const elements = {
@@ -673,6 +977,7 @@ const elements = {
     versionStrip: getElement("versionStrip"),
     comparisonTableBody: getElement("diffBody"),
     clipboardSummary: getElement("clipInfo"),
+    controlCodeInfo: getElement("codeInfo") ?? addControlCodeInfo(),
     cursorColumn: getElement("curX"),
     cursorRow: getElement("curY"),
     cursorHexInput: getElement("curHex"),
@@ -683,6 +988,7 @@ const elements = {
     colorCodes: getElement("colorCodes"),
     highlightMissingOptions: getElement("optMissing"),
     revealOption: getElement("optReveal"),
+    controlCodesOption: getElement("optControlCodes") ?? addControlCodesOption(),
     spellingOption: getElement("optSpelling"),
     splitOption: getElement("optSplit"),
     groupOption: getElement("optGroup"),
@@ -691,7 +997,8 @@ const elements = {
 
 const getDisplayOptions = () => ({
     highlightMissingRows: elements.highlightMissingOptions.checked,
-    revealConcealed: elements.revealOption.checked
+    revealConcealed: elements.revealOption.checked,
+    showControlCodes: elements.controlCodesOption.checked
 });
 
 const getSelectedPage = () => editorState.pages[editorState.selectedPageIndex];
@@ -1201,7 +1508,28 @@ function subpageName(page) {
 // & Safe file name for exports, e.g. "P129-0000-subpage-2" or "P199-0000-3"
 const exportFileName = page => pageLabel(page).replace(/[\/ #]+/g, "-");
 
-const subpageCount = page => editorState.pages.filter(otherPage => otherPage.number === page.number).length;
+// & How many entries share a page's number. Counted once per page list (counting for each entry took a second or more per redraw
+// & on a big capture such as 1993-01-31, as every entry scanned the whole list)
+let subpageCounts = { pages: null, length: 0, counts: new Map() };
+function subpageCount(page) {
+    if (subpageCounts.pages !== editorState.pages || subpageCounts.length !== editorState.pages.length) {
+        const counts = new Map();
+        editorState.pages.forEach(otherPage => counts.set(otherPage.number, (counts.get(otherPage.number) ?? 0) + 1));
+        subpageCounts = { pages: editorState.pages, length: editorState.pages.length, counts };
+    }
+    return subpageCounts.counts.get(page.number) ?? 0;
+}
+
+// ^ Skipping redraws that would come out the same: the page list and the version thumbnails don't change while typing on the final
+// ^ page, so they're only rebuilt when something they show has changed
+let lastPageListState = null;
+let lastThumbnailState = null;
+const pageListState = () => [
+    editorState.pages, editorState.pages.length, editorState.pages.reduce((total, page) => total + page.versions.length, 0),
+    elements.pageFilter.value.trim(), editorState.selectedPageIndex,
+    [...editorState.checkedPageKeys].join(), [...editorState.editedPageRows.keys()].join()
+];
+const sameState = (first, second) => Boolean(first && second && first.length === second.length && first.every((value, index) => value === second[index]));
 
 
 // & Text for an entry in the page list. Under a "P199 ..." heading, the page number is already shown, so the entry only needs its subcode or transmission. If also on its own, it needs the page number as well
@@ -1212,9 +1540,28 @@ function entryLabel(page, isUnderHeading) {
 
 
 // & Render the interface
+// ^ The rows of the page list, by entry index, so a change to one entry (selected, ticked, edited) only redraws that row
+let pageListRows = new Map();
+
 function renderPageList() {
+    const state = pageListState();
+    if (sameState(state, lastPageListState)) return;
+    const structureChanged = !sameState(state.slice(0, 4), lastPageListState?.slice(0, 4));
+    lastPageListState = state;
+
+    // Only the selection, ticks or edits changed: update just the rows whose look changed
+    if (!structureChanged) {
+        pageListRows.forEach((row, pageIndex) => {
+            const flags = listRowFlags(row.key, pageIndex);
+            if (flags.isSelected !== row.isSelected || flags.isChecked !== row.isChecked || flags.isEdited !== row.isEdited) fillListRow(row, pageIndex, flags);
+        });
+        renderRemoveCheckedButton();
+        return;
+    }
+
     const filterText = elements.pageFilter.value.trim();
     elements.pageList.innerHTML = "";
+    pageListRows = new Map();
     let previousNumber = null;
 
     editorState.pages.forEach((page, pageIndex) => {
@@ -1232,44 +1579,55 @@ function renderPageList() {
 
         previousNumber = page.number;
 
-        const key = pageKey(page);
-        const isSelected = pageIndex === editorState.selectedPageIndex;
-        const versionCount = page.versions.length;
-        const isEdited = editorState.editedPageRows.has(key);
-
-        let spokenLabel = `Page ${page.number}`;
-        if (page.transmission) spokenLabel += `, transmission ${page.transmission}${page.subpage ? `, subpage ${page.subpage}` : ""}`;
-        else if (isSubpage) spokenLabel += `, ${page.subpage ? `subpage ${page.subpage}` : `subpage ${page.subcode}`}, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
-        else spokenLabel += `, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
-        if (isEdited) spokenLabel += ", edited";
-
         // For each row: a checkbox for removing several pages at once and a button that opens the page
         const listRow = document.createElement("div");
-        listRow.className = "list-group-item d-flex align-items-center gap-2" + (isSelected ? " active" : "") + (isSubpage ? " ps-4" : "");
-
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
-        checkbox.className = "form-check-input m-0 flex-shrink-0";
-        checkbox.checked = editorState.checkedPageKeys.has(key);
-        checkbox.setAttribute("aria-label", `Select ${spokenLabel}`);
         checkbox.addEventListener("click", event => toggleChecked(pageIndex, checkbox.checked, event.shiftKey));
-
         const button = document.createElement("button");
         button.type = "button";
         button.className = "flex-grow-1 d-flex justify-content-between gap-2 border-0 bg-transparent p-0 text-reset text-start";
-        button.setAttribute("aria-current", isSelected ? "true" : "false");
-        button.setAttribute("aria-label", spokenLabel);
-        button.innerHTML = `
-        <span>${entryLabel(page, isSubpage)}</span>
-        <span class="text-nowrap">${page.transmission ? (page.subpage ? `subpage ${page.subpage}` : `sub ${page.subcode}`) : `${versionCount} version${versionCount > 1 ? "s" : ""}`}${isEdited ? " · edited" : ""}</span>
-        `;
         button.addEventListener("click", () => selectPage(pageIndex));
-
         listRow.append(checkbox, button);
+
+        const row = { page, key: pageKey(page), isSubpage, listRow, checkbox, button };
+        fillListRow(row, pageIndex, listRowFlags(row.key, pageIndex));
+        pageListRows.set(pageIndex, row);
         elements.pageList.append(listRow);
     });
 
     renderRemoveCheckedButton();
+}
+
+// & Whether a list entry is selected, ticked and edited
+const listRowFlags = (key, pageIndex) => ({
+    isSelected: pageIndex === editorState.selectedPageIndex,
+    isChecked: editorState.checkedPageKeys.has(key),
+    isEdited: editorState.editedPageRows.has(key)
+});
+
+// & Fill in one row of the page list
+function fillListRow(row, pageIndex, { isSelected, isChecked, isEdited }) {
+    const { page, isSubpage, listRow, checkbox, button } = row;
+    const versionCount = page.versions.length;
+
+    let spokenLabel = `Page ${page.number}`;
+    if (page.transmission) spokenLabel += `, transmission ${page.transmission}${page.subpage ? `, subpage ${page.subpage}` : ""}`;
+    else if (isSubpage) spokenLabel += `, ${page.subpage ? `subpage ${page.subpage}` : `subpage ${page.subcode}`}, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
+    else spokenLabel += `, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
+    if (isEdited) spokenLabel += ", edited";
+
+    listRow.className = "list-group-item d-flex align-items-center gap-2" + (isSelected ? " active" : "") + (isSubpage ? " ps-4" : "");
+    checkbox.className = "form-check-input m-0 flex-shrink-0";
+    checkbox.checked = isChecked;
+    checkbox.setAttribute("aria-label", `Select ${spokenLabel}`);
+    button.setAttribute("aria-current", isSelected ? "true" : "false");
+    button.setAttribute("aria-label", spokenLabel);
+    button.innerHTML = `
+        <span>${entryLabel(page, isSubpage)}</span>
+        <span class="text-nowrap">${page.transmission ? (page.subpage ? `subpage ${page.subpage}` : `sub ${page.subcode}`) : `${versionCount} version${versionCount > 1 ? "s" : ""}`}${isEdited ? " · edited" : ""}</span>
+        `;
+    Object.assign(row, { isSelected, isChecked, isEdited });
 }
 
 
@@ -1310,6 +1668,12 @@ function renderRemoveCheckedButton() {
 
 // & Render version thumbnails
 function renderVersionThumbnails() {
+    const page = getSelectedPage();
+    const options = getDisplayOptions();
+    const state = [page, page.versions, page.versions.length, page.baseVersionIndex, editorState.comparedVersionIndex,
+        options.highlightMissingRows, options.revealConcealed];
+    if (sameState(state, lastThumbnailState)) return;
+    lastThumbnailState = state;
     elements.versionStrip.innerHTML = "";
     getSelectedPage().versions.forEach((version, versionIndex) => {
         const receivedRowCount = version.rows.filter(Boolean).length;
@@ -1321,7 +1685,7 @@ function renderVersionThumbnails() {
         button.setAttribute("aria-label", `Version ${versionIndex + 1}, ${receivedRowCount} of ${ROW_COUNT} rows received${isFinalSource ? ", final page copied from this version" : ""}`);
 
         const thumbnail = document.createElement("canvas");
-        drawPage(thumbnail, version.rows, getDisplayOptions());
+        drawPage(thumbnail, version.rows, { ...getDisplayOptions(), showControlCodes: false });
         button.append(thumbnail);
         button.insertAdjacentHTML("beforeend",
             `<div class="small mt-1">v${versionIndex + 1} · ${receivedRowCount}/${ROW_COUNT} rows${sentAsLabel(version, getSelectedPage().number)}${isFinalSource ? " · final" : ""}</div>`
@@ -1401,8 +1765,114 @@ function renderInspector() {
 }
 
 
+// ! What a control code does
+// * Set-at codes take effect in their own cell, set-after codes from the next cell. A control code's own cell shows as a space
+// * (or, under Hold Graphics, as the last block graphic)
+const CONTROL_CODE_INFO = {
+    0x08: { name: "Flash", effect: "makes the characters after it flash", timing: "after" },
+    0x09: { name: "Steady", effect: "stops flashing", timing: "at" },
+    0x0a: { name: "End Box", effect: "ends a boxed area (used for subtitles and newsflashes)", timing: "after" },
+    0x0b: { name: "Start Box", effect: "starts a boxed area (used for subtitles and newsflashes); it takes two in a row", timing: "after" },
+    0x0c: { name: "Normal Size", effect: "goes back to normal-height characters", timing: "at" },
+    0x0d: { name: "Double Height", effect: "makes the characters after it twice as tall, covering the row below", timing: "after" },
+    0x0e: { name: "Double Width", effect: "makes the characters after it twice as wide (Level 2.5; Level 1 sets ignore it)", timing: "after" },
+    0x0f: { name: "Double Size", effect: "makes the characters after it twice as tall and wide (Level 2.5; Level 1 sets ignore it)", timing: "after" },
+    0x18: { name: "Conceal", effect: "hides the characters after it until the viewer presses Reveal", timing: "at" },
+    0x19: { name: "Contiguous Graphics", effect: "draws block graphics as solid blocks", timing: "at" },
+    0x1a: { name: "Separated Graphics", effect: "draws block graphics with gaps between the blocks", timing: "at" },
+    0x1b: { name: "Escape", effect: "switches between the primary and second character sets", timing: "after" },
+    0x1c: { name: "Black Background", effect: "sets the background back to black", timing: "at" },
+    0x1d: { name: "New Background", effect: "makes the background the current foreground color", timing: "at" },
+    0x1e: { name: "Hold Graphics", effect: "makes control codes show the last block graphic instead of a space, so a shape can change color without a gap", timing: "at" },
+    0x1f: { name: "Release Graphics", effect: "stops Hold Graphics", timing: "after" }
+};
+const TIMING_TEXT = { at: "Takes effect in its own cell.", after: "Takes effect from the next cell." };
+
+// & The foreground color in effect just before a column of a row (for New Background, which takes that color)
+function foregroundColorBefore(rowBytes, column) {
+    let color = WHITE;
+    for (let index = 0; index < column; index++) {
+        const byteValue = rowBytes[index] & SEVEN_BIT_MASK;
+        if (isAlphaColorCode(byteValue)) color = byteValue;
+        else if (isMosaicColorCode(byteValue)) color = byteValue - ControlCode.MOSAIC_BLACK;
+    }
+    return color;
+}
+
+// & One line saying what's in a cell, and what it does if it's a control code (empty for text and graphics colors)
+function describeCell(pageRows, row, column) {
+    const where = `Row ${row}, column ${column}`;
+    const rowBytes = pageRows?.[row];
+    if (!rowBytes) return `${where}: this row wasn't received.`;
+    const byteValue = rowBytes[column] & SEVEN_BIT_MASK;
+    const hex = toHexString(byteValue);
+    if (row === 0 && column < HEADER_CONTROL_COLUMNS) return `${where}: part of the header's page number and control bits, not shown on screen.`;
+    if (!isControlCode(byteValue)) return `${where}: "${characterForByte(byteValue)}" (${hex}), not a control code.`;
+
+    // Text and graphics colors aren't described: they're the color codes that can be inserted under the windows
+    if (isAlphaColorCode(byteValue) || isMosaicColorCode(byteValue)) return "";
+    const info = CONTROL_CODE_INFO[byteValue];
+    if (!info) return `${where}: ${hex}, a control code with no meaning in this set.`;
+    let effect = info.effect;
+    if (byteValue === ControlCode.NEW_BACKGROUND) effect += ` (${COLOR_NAMES[foregroundColorBefore(rowBytes, column)]} here)`;
+    return `${where}: ${hex} ${info.name}. ${effect[0].toUpperCase() + effect.slice(1)}. ${TIMING_TEXT[info.timing]}`;
+}
+
+// The header's first 8 columns hold the page number, subcode and control bits
+const HEADER_CONTROL_COLUMNS = 8;
+
+// ^ The cell the pointer is over in either window ({ window: "final" or "compared", row, column }), or null.
+// * Without one, the line describes the cell moved to with the keyboard: the cursor on the final page, or the end of the selection
+// * on the compared version. A key press takes over from the pointer until the pointer moves again
+let hoveredCell = null;
+let keyboardWindow = "final";
+
+function renderControlCodeInfo() {
+    if (!elements.controlCodeInfo) return;
+    if (editorState.selectedPageIndex < 0) {
+        elements.controlCodeInfo.textContent = "";
+        return;
+    }
+    const selection = editorState.selection;
+    const cell = hoveredCell
+        ?? (keyboardWindow === "compared" && selection
+            ? { window: "compared", row: selection.endRow, column: selection.endColumn }
+            : { window: "final", ...editorState.cursor });
+    const pageRows = cell.window === "compared" ? getComparedRows() : editorState.finalPageRows;
+    const label = hoveredCell ? (cell.window === "compared" ? "Compared version" : "Final page")
+        : (cell.window === "compared" ? "Compared selection" : "Cursor");
+    const description = describeCell(pageRows, cell.row, cell.column);
+    elements.controlCodeInfo.textContent = description ? `${label}: ${description}` : "";
+}
+
+// & Track the pointer over a window. Over the row-number gutter, nothing is described
+function trackHoveredCell(windowName, canvas) {
+    canvas.addEventListener("pointermove", event => {
+        if (editorState.selectedPageIndex < 0) return;
+        const bounds = canvas.getBoundingClientRect();
+        const pageWidth = canvas.pageWidth ?? canvas.width;
+        const pageX = (event.clientX - bounds.left) / bounds.width * pageWidth;
+        const cell = pageX < pageWidth - PAGE_WIDTH ? null : { window: windowName, ...getCellFromPointer(canvas, event) };
+        if (cell?.window === hoveredCell?.window && cell?.row === hoveredCell?.row && cell?.column === hoveredCell?.column) return;
+        hoveredCell = cell;
+        renderControlCodeInfo();
+    });
+    canvas.addEventListener("pointerleave", () => {
+        hoveredCell = null;
+        renderControlCodeInfo();
+    });
+
+    // Runs before the window's own key handling, which moves the cursor or selection and redraws (and that redraw updates the line)
+    canvas.addEventListener("keydown", () => {
+        hoveredCell = null;
+        keyboardWindow = windowName;
+    });
+    canvas.addEventListener("pointerdown", () => { keyboardWindow = windowName; });
+}
+
 // & Render cursor details
 function renderCursorDetails() {
+    renderControlCodeInfo();
     const { column, row } = editorState.cursor;
     const byteUnderCursor = editorState.finalPageRows[row]?.[column];
     elements.cursorColumn.textContent = column;
@@ -1461,7 +1931,26 @@ function renderClipboardSummary() {
 
 
 // & Draw final page and compared version side by side
+// & Draw both windows at the next screen refresh. Several changes in a row (a key press moves the cursor and changes the page, and keys
+// & can arrive faster than a redraw) are drawn once
+let pageViewsPending = false;
 function renderPageViews() {
+    if (typeof requestAnimationFrame !== "function") {
+        drawPageViews();
+        return;
+    }
+    if (pageViewsPending) return;
+    pageViewsPending = true;
+    requestAnimationFrame(() => {
+        if (!pageViewsPending) return;   // already drawn with everything else
+        pageViewsPending = false;
+        if (editorState.selectedPageIndex >= 0) drawPageViews();
+    });
+}
+
+// & Draw both windows now
+let lastComparedState = null;
+function drawPageViews() {
     const clipboard = editorState.clipboard;
     const pastePreview = clipboard && editorState.showPastePreview
         ? {
@@ -1475,10 +1964,12 @@ function renderPageViews() {
     drawPage(elements.finalCanvas, editorState.finalPageRows, {
         ...getDisplayOptions(),
         misspellings: finalPageMisspellings(),
+        changedCells: changedCellsOf(editorState.finalPageRows, editorState.startingRows),
         cursor: editorState.cursor,
         selection: editorState.finalSelection,
         pastePreview,
-        showRowNumbers: true
+        showRowNumbers: true,
+        crispText: true
     });
 
     elements.finalText.textContent = pageToScreenReaderText(editorState.finalPageRows);
@@ -1495,23 +1986,45 @@ function renderPageViews() {
     }
 
 
-    drawPage(elements.comparedCanvas, comparedRows, {
-        ...getDisplayOptions(),
-        rowOutlines,
-        selection: editorState.selection,
-        showRowNumbers: true
-    });
+    // Typing on the final page usually leaves the compared version looking the same, so it's only drawn again when something it shows
+    // has changed (each redraw of a screen-sized canvas costs a lot on a slower computer)
+    const comparedOptions = { ...getDisplayOptions(), rowOutlines, selection: editorState.selection, showRowNumbers: true, crispText: true };
+    const comparedState = [comparedRows.map(rowBytes => rowBytes ? rowBytes.join() : "").join("|"), JSON.stringify(comparedOptions), elements.comparedCanvas.displayedWidth,
+    window.devicePixelRatio, viewerFont.css, crispTextCache.size === 0];
+    if (!sameState(comparedState, lastComparedState)) {
+        lastComparedState = comparedState;
+        drawPage(elements.comparedCanvas, comparedRows, comparedOptions);
+    }
 
     elements.comparedText.textContent = pageToScreenReaderText(comparedRows);
     elements.comparedCaption.textContent = `Compared version: v${editorState.comparedVersionIndex + 1}`;
+    renderControlCodeInfo();   // the cell it describes may have changed
 }
 
 
 // & Render everything
+// * Done at the next screen refresh, once however many changes came before it: typing quickly on a big capture otherwise queued a
+// * full redraw per key, and the characters showed up seconds after they were typed
+let everythingPending = false;
 function renderEverything() {
     if (editorState.selectedPageIndex < 0) return;
+    if (typeof requestAnimationFrame !== "function") {
+        renderEverythingNow();
+        return;
+    }
+    if (everythingPending) return;
+    everythingPending = true;
+    requestAnimationFrame(() => {
+        everythingPending = false;
+        renderEverythingNow();
+    });
+}
+
+function renderEverythingNow() {
+    if (editorState.selectedPageIndex < 0) return;
     renderPageList();
-    renderPageViews();
+    drawPageViews();
+    pageViewsPending = false;
     renderVersionThumbnails();
     renderRowComparisonTable();
     renderInspector();
@@ -1839,6 +2352,54 @@ function countersMatch(firstRows, secondRows) {
         && firstCounter.total === secondCounter.total && firstCounter.number === secondCounter.number);
 }
 
+// ^ Splitting a subpage whose copies show different counters
+// * Each counter must be on at least this many copies, and at least this share of the copies with that counter total, so a damaged digit can't start a subpage of its own
+const COUNTER_SPLIT_MIN_COPIES = 3;
+const COUNTER_SPLIT_MIN_SHARE = 0.2;
+
+// & Split a subpage whose copies consistently show two or more different counters (e.g. 17 copies saying "4/6" and 17 saying "5/6") into one subpage per counter
+// * Copies without a readable counter join the new subpage they're closest to
+function splitByCounter(group) {
+    if (group.length < COUNTER_SPLIT_MIN_COPIES * 2) return [group];
+    const counters = group.map(version => readSubpageCounter(version.rows));
+
+    // The total most copies agree on
+    const totalVotes = new Map();
+    counters.forEach(counter => { if (counter) totalVotes.set(counter.total, (totalVotes.get(counter.total) ?? 0) + 1); });
+    const [total, withTotal] = [...totalVotes].sort((first, second) => second[1] - first[1])[0] ?? [];
+    if (!total) return [group];
+
+    const copiesByNumber = new Map();
+    group.forEach((version, index) => {
+        if (counters[index]?.total !== total) return;
+        const number = counters[index].number;
+        if (!copiesByNumber.has(number)) copiesByNumber.set(number, []);
+        copiesByNumber.get(number).push(version);
+    });
+    const kept = [...copiesByNumber.values()]
+        .filter(copies => copies.length >= COUNTER_SPLIT_MIN_COPIES && copies.length >= withTotal * COUNTER_SPLIT_MIN_SHARE);
+    if (kept.length < 2) return [group];
+
+    // The rest (no counter, or one seen too rarely) join the closest of the new subpages
+    const keptSet = new Set(kept.flat());
+    const votedPages = kept.map(copies => ({ rows: buildFinalPageFromVersions(copies) }));
+    for (const version of group) {
+        if (keptSet.has(version)) continue;
+        let closestIndex = 0;
+        let closestDifference = Infinity;
+        votedPages.forEach((votedPage, index) => {
+            const difference = differenceRate(votedPage, version);
+            if (difference !== null && difference < closestDifference) {
+                closestDifference = difference;
+                closestIndex = index;
+            }
+        });
+        if (closestDifference === Infinity) nearestInBroadcastOrder(kept, version).push(version);
+        else kept[closestIndex].push(version);
+    }
+    return kept;
+}
+
 // True if a transmission received at least one display row (rows 1–24), not just a header
 const hasDisplayRows = version => version.rows.slice(1).some(Boolean);
 
@@ -2159,6 +2720,9 @@ function groupVersionsBySubpage(versions) {
         }
     }
 
+    // Subpages that differ only by their counter and a word or two (1982 WTBS Keyfax P857: 4/6 and 5/6 are one quiz, "50 seconds" then "25 seconds") come out of the clustering as one
+    subpages = subpages.flatMap(splitByCounter);
+
     // Subpages must actually have different text content.
     // * Noise, missing rows, or a lost last 8 columns can split one page into several groups that read the same once each is voted, so merge any that do
     const votedSubpages = subpages.map(group => ({ rows: buildFinalPageFromVersions(group) }));
@@ -2202,6 +2766,9 @@ const HIGHEST_USUAL_SUBCODE = 0x00ff;
 // * Pages that look alike, such as the scrambled sports pages, would otherwise be merged
 // * A real-looking subcode seen far less often than the page's main one is still a damaged header
 const SAME_PAGE_LIMIT_FOR_USUAL_SUBCODES = 0.05;
+// ^ On any page sent as 0000, another subcode seen at most this share as often is a damaged header, even on a clean capture
+// * (1987-10-28 TBS P499: 314 copies as 0000, 2 each as 0001 and 0002, which stopped its ~150 screens being split into subpages)
+const STRAY_SUBCODE_SHARE_ON_CLEAN_PAGE = 0.05;
 const RARE_USUAL_SUBCODE_SHARE = 0.2;   // seen at most this share as often as the page's most-sent subcode
 const isUsualSubcode = page => parseInt(page.subcode, 16) <= HIGHEST_USUAL_SUBCODE;
 
@@ -2445,7 +3012,8 @@ function sortOutOnePageNumber(samePagesNumber) {
     const isNoisyPageWithoutSubcodes = mainPage?.subcode === "0000" && pageNoiseLevel(mainPage.versions) >= BLEND_NOISY_PAGE;
     const isStray = page => looksDamaged(page)
         || (parseInt(page.subcode, 16) > HIGHEST_USUAL_SUBCODE && page.versions.length <= mostSent * RARE_SUBCODE_SHARE)
-        || (isNoisyPageWithoutSubcodes && page.subcode !== "0000" && page.versions.length <= mostSent * RARE_USUAL_SUBCODE_SHARE);
+        || (isNoisyPageWithoutSubcodes && page.subcode !== "0000" && page.versions.length <= mostSent * RARE_USUAL_SUBCODE_SHARE)
+        || (mainPage?.subcode === "0000" && page.subcode !== "0000" && page.versions.length <= mostSent * STRAY_SUBCODE_SHARE_ON_CLEAN_PAGE);
     const genuinePages = realPages.filter(page => !isStray(page));
     if (genuinePages.length === 1) {
         const allVersions = realPages
@@ -2485,6 +3053,18 @@ const SHARED_OWN_PAGE_DIFFERENCE = 0.5;
 
 // ^ Damaged copies sent during that time join it if they're at least this close to it, and closer than to their own page
 const SHARED_JOIN_DIFFERENCE = 0.5;
+
+// ^ The page needs at least this many visible characters (the KOIN test page has about 400). Nearly blank pages match anything
+const SHARED_MIN_VISIBLE_CHARACTERS = 120;
+
+// & Visible characters on a page's display rows (letters, digits, punctuation and mosaic blocks; not spaces or control codes)
+const pageVisibleCharacterCount = rows => rows.slice(1).reduce((total, rowBytes) => total + (rowBytes ? visibleCharacterCount(rowBytes) : 0), 0);
+
+// ^ The voted page keeps at least this share of a typical copy's text
+const SHARED_MIN_TEXT_KEPT = 0.6;
+
+// ^ On average, the page is seen at most this many times under each page number
+const SHARED_MAX_COPIES_PER_NUMBER = 3;
 
 // ^ Share of the sorting progress bar for the search
 const SHARED_SEARCH_SHARE_OF_PROGRESS = 0.3;
@@ -2611,6 +3191,19 @@ async function separateSharedPages(decodedPages, onProgress = () => { }, unattri
 
         // Damaged copies sent at the same time join if they look more like it than like their own page
         const shared = votedVersion(group.map(transmission => transmission.version));
+
+        // Nearly blank pages look alike under any number (1987-10-28 TBS sends them throughout its magazine 3 data pages), so it needs real text
+        if (pageVisibleCharacterCount(shared.rows) < SHARED_MIN_VISIBLE_CHARACTERS) continue;
+
+        // Copies of one page vote to about the same amount of text. Pages that only share a layout (1992-03-10 TBS stock pages:
+        // same column headings and footer, different listings) vote to little more than the rows they share
+        const copyTexts = group.map(transmission => pageVisibleCharacterCount(transmission.version.rows)).sort((first, second) => first - second);
+        const typicalCopyText = copyTexts[Math.floor(copyTexts.length / 2)];
+        if (pageVisibleCharacterCount(shared.rows) < typicalCopyText * SHARED_MIN_TEXT_KEPT) continue;
+
+        // A breakdown sweeps through the page numbers once or twice, so each number gets a copy or two. A data stream sending the same
+        // pattern again and again under a few numbers (1987-10-28 TBS magazine 3) isn't one
+        if (group.length > pageNumberCount(group) * SHARED_MAX_COPIES_PER_NUMBER) continue;
         const inGroup = new Set(group);
         const joining = transmissions.filter(transmission => {
             if (inGroup.has(transmission) || !isDuring(transmission) || sharedVersions.has(transmission.version)) return false;
@@ -2795,6 +3388,7 @@ async function loadPages(decodedPages, { separatedTransmissions = [], unattribut
     editorState.groupedPages = applySeparatedTransmissions(editorState.sortedPages);
     editorState.removedPageKeys.clear();
     editorState.removalSteps = [];
+    editorState.sportScreenSchemes.clear();
     editorState.editedPageRows.clear();
     editorState.importedPages.clear();
     editorState.rowsFromOtherSamples.clear();
@@ -2810,13 +3404,14 @@ async function loadPages(decodedPages, { separatedTransmissions = [], unattribut
 function showEmptyEditor() {
     editorState.selectedPageIndex = -1;
     editorState.finalPageRows = [];
+    editorState.startingRows = [];
     editorState.selection = null;
     editorState.finalSelection = null;
     editorState.undoHistory = [];
 
     const blankRows = Array(ROW_COUNT).fill(null);
-    drawPage(elements.finalCanvas, blankRows, { highlightMissingRows: false, showRowNumbers: true });
-    drawPage(elements.comparedCanvas, blankRows, { highlightMissingRows: false, showRowNumbers: true });
+    drawPage(elements.finalCanvas, blankRows, { highlightMissingRows: false, showRowNumbers: true, crispText: true });
+    drawPage(elements.comparedCanvas, blankRows, { highlightMissingRows: false, showRowNumbers: true, crispText: true });
 
     renderPageList();
     elements.versionStrip.innerHTML = "";
@@ -2879,7 +3474,9 @@ function selectPage(pageIndex, { startOver = false } = {}) {
     editorState.comparedVersionIndex = page.baseVersionIndex !== undefined
         ? mostSimilarVersionIndex(page.versions, page.baseVersionIndex)
         : 0;
-    editorState.finalPageRows = savedRows ?? startingRowsFor(page);
+    // Kept apart from the rows being edited, so changes can be highlighted against it
+    editorState.startingRows = startingRowsFor(page);
+    editorState.finalPageRows = savedRows ?? editorState.startingRows.map(rowBytes => rowBytes ? rowBytes.slice() : null);
 
     editorState.cursor = { column: 0, row: 0 };
     editorState.selection = null;
@@ -2983,6 +3580,8 @@ function moveCursor(columnStep, rowStep) {
 * Rows 1-22 were scrambled so only their own decoders could read them. The scrambled lines appear as random text and mosaic characters.
 * These services shared the same encryption system.
 * Each 7-bit character is XORed with a 20-column pattern that starts at column 3; nothing else changes it. XOR undoes itself, so the same step scrambles the page again
+* Later pages (1996 TBS P286-P2B9: CBK and NHL lines, ProPicks, scores) use a second key: the same for columns 0-9, then a 6-byte cycle from column 10.
+* Some later pages also scramble all of row 23 instead of just the code at its start. The key that turns the most blank cells back into spaces is used
 */
 
 // ! Key for descrambling SportScreen pages
@@ -3001,10 +3600,49 @@ const SPORTSCREEN_LAST_ROW = 22;
 // ! Row 23 is partially left alone because the phone number is plaintext, but the text before it is de-scrambled
 const SPORTSCREEN_FOOTER_ROW = 23;
 
-const sportScreenKeyFor = column => SPORTSCREEN_KEY[(column - 3 + SPORTSCREEN_KEY.length) % SPORTSCREEN_KEY.length];
+// ! The later key's cycle, from column 10
+const SPORTSCREEN_LATER_CYCLE = [0x20, 0x01, 0x3e, 0x05, 0x04, 0x03];
+const SPORTSCREEN_LATER_FROM_COLUMN = 10;
+const SPORTSCREEN_SCHEMES = ["original", "later"];
+
+const sportScreenKeyFor = (column, scheme = "original") => scheme === "later" && column >= SPORTSCREEN_LATER_FROM_COLUMN
+    ? SPORTSCREEN_LATER_CYCLE[(column - SPORTSCREEN_LATER_FROM_COLUMN) % SPORTSCREEN_LATER_CYCLE.length]
+    : SPORTSCREEN_KEY[(column - 3 + SPORTSCREEN_KEY.length) % SPORTSCREEN_KEY.length];
+
+// & Blank cells in one row both ways, for one key
+function countRowBlanks(rowBytes, scheme) {
+    let readableBlanks = 0;
+    let scrambledBlanks = 0;
+    (rowBytes ?? []).forEach((byteValue, column) => {
+        const value = byteValue & SEVEN_BIT_MASK;
+        if (value === SPACE) readableBlanks++;
+        else if (value === (SPACE ^ sportScreenKeyFor(column, scheme))) scrambledBlanks++;
+    });
+    return { readableBlanks, scrambledBlanks };
+}
+
+// & The key a scrambled page uses. The later key has to find clearly more scrambled blank cells (it matches all 40 columns of a
+// & later page, the original only the first 10), so a page that neither reads well stays with the original
+const SPORTSCREEN_LATER_KEY_MARGIN = 1.5;
+function sportScreenSchemeOf(pageRows) {
+    const original = countSportScreenBlanks(pageRows, "original").scrambledBlanks;
+    const later = countSportScreenBlanks(pageRows, "later").scrambledBlanks;
+    return later > original * SPORTSCREEN_LATER_KEY_MARGIN ? "later" : "original";
+}
+
+// & Whether all of row 23 is scrambled (later pages), rather than only the code at its start
+// * Judged on columns 20-37: older footers have plain text there ("SportScreen 1-702-734-8212"), later ones scrambled blanks.
+// * Columns 38-39 are scrambled blanks on every footer
+const WHOLE_FOOTER_FIRST_COLUMN = 20;
+const WHOLE_FOOTER_LAST_COLUMN = 37;
+function isWholeFooterScrambled(footer, scheme) {
+    const part = (footer ?? []).map((byteValue, column) => column >= WHOLE_FOOTER_FIRST_COLUMN && column <= WHOLE_FOOTER_LAST_COLUMN ? byteValue : null);
+    const { readableBlanks, scrambledBlanks } = countRowBlanks(part, scheme);
+    return scrambledBlanks >= SPORTSCREEN_CODE_COLUMNS && scrambledBlanks > readableBlanks;
+}
 
 // & Count blank cells both ways: plain spaces and spaces scrambled with their column's key
-function countSportScreenBlanks(pageRows) {
+function countSportScreenBlanks(pageRows, scheme = "original") {
 
     // Get raw row counts
     let readableBlanks = 0;
@@ -3023,7 +3661,7 @@ function countSportScreenBlanks(pageRows) {
             if (value === SPACE) readableBlanks++;
 
             // Detect a scrambled space
-            else if (value === (SPACE ^ sportScreenKeyFor(column))) scrambledBlanks++;
+            else if (value === (SPACE ^ sportScreenKeyFor(column, scheme))) scrambledBlanks++;
         });
     }
     return { readableBlanks, scrambledBlanks };
@@ -3038,27 +3676,31 @@ function isSportScreenPage(pageRows) {
     const footer = (pageRows[SPORTSCREEN_FOOTER_ROW] ?? []).map(byteValue => byteValue & SEVEN_BIT_MASK);
 
     // ^ 2. If there are scrambled bits at columns 38 and 39 in the footer row, the page is a SportScreen page
-    if (footer[38] === (SPACE ^ sportScreenKeyFor(38)) && footer[39] === (SPACE ^ sportScreenKeyFor(39))) return true;
+    if (SPORTSCREEN_SCHEMES.some(scheme => footer[38] === (SPACE ^ sportScreenKeyFor(38, scheme)) && footer[39] === (SPACE ^ sportScreenKeyFor(39, scheme)))) return true;
 
     // ^ 3. Check and see if the footer includes "SportScreen" in plaintext
     if (String.fromCharCode(...footer).includes("SportScreen")) return true;
 
     // If none of those 3 worked, fall back to statistical detection
-    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(pageRows);
+    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(pageRows, sportScreenSchemeOf(pageRows));
     return scrambledBlanks >= COLUMN_COUNT && scrambledBlanks > readableBlanks;
 }
 
 // & If the page is currently scrambled, a space becomes its column's key value XOR space. Blank cells are mostly spaces when readable
 function isSportScreenScrambled(pageRows) {
-    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(pageRows);
+    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(pageRows, sportScreenSchemeOf(pageRows));
     return scrambledBlanks > readableBlanks;
 }
+
+// ^ Columns 32-39 come in a separate extension packet. When it was lost, the converter fills them with plain spaces
+const EXTENSION_FIRST_COLUMN = 32;
+const hasMissingEnd = rowBytes => rowBytes.slice(EXTENSION_FIRST_COLUMN, COLUMN_COUNT).every(byteValue => (byteValue & SEVEN_BIT_MASK) === SPACE);
 
 // ^ There are 8 columns in the SportScreen footer that are scrambled. Store only these columns
 const SPORTSCREEN_CODE_COLUMNS = 8;
 
 // ^ 3 categories of valid code characters: spaces (0x20), numbers (0x30 - 0x39), and uppercase letters (A-Z)
-const isCodeCharacter = byteValue => byteValue === SPACE || (byteValue >= 0x30 && byteValue <= 0x39) || (byteValue >= 0x41 || byteValue <= 0x5a);
+const isCodeCharacter = byteValue => byteValue === SPACE || (byteValue >= 0x30 && byteValue <= 0x39) || (byteValue >= 0x41 && byteValue <= 0x5a);
 
 // ^ Apply the XOR de-scrambling code only those specific columns in the footer
 const toggledFooterCode = footer => footer.map((byteValue, column) => column < SPORTSCREEN_CODE_COLUMNS ? (byteValue & SEVEN_BIT_MASK) ^ sportScreenKeyFor(column) : byteValue);
@@ -3083,6 +3725,9 @@ function isFooterCodeScrambled(footer) {
 * These pages have no noticeable blank pattern, so they are recognized by words; this means that un-swapping must turn up common words such as these: "THE", "FOR", "CALL", and "FINAL").
 */
 
+// ^ How an unscrambled letter-swap page is remembered in sportScreenSchemes
+const LETTER_SWAP_SCHEME = "letterSwap";
+
 // ^ Start with the first and last rows
 const LETTER_SWAP_FIRST_ROW = 1;
 const LETTER_SWAP_LAST_ROW = 24;
@@ -3093,7 +3738,9 @@ const LETTER_SWAP_MIN_WORDS = 3;
 // ! This is required for the letter swap. If this wasn't here, every row would be affected regardless of whether it used letter-swap
 const LETTER_SWAP_WORDS = new Set(`THE AND FOR OF TO IS IN ON AT BY OR NOT ARE ALL CALL CALLS FREE NEWS ONLY WITH FROM THIS
     THAT YOUR YOU OUR DAY DAYS WEEK TODAY TIME TIMES LINE LINES OPEN FINAL SCORE SCORES GAME GAMES PICKS PICK BEST PLAY PLAYS
-    SPORTS FOOTBALL BASKETBALL BASEBALL HOCKEY COLLEGE NFL NBA NHL OVER UNDER TOTAL EASTERN INFORMATION MATTER LAWS`.split(/\s+/)
+    SPORTS FOOTBALL BASKETBALL BASEBALL HOCKEY COLLEGE NFL NBA NHL OVER UNDER TOTAL EASTERN INFORMATION MATTER LAWS
+    NATIONAL ASSOCIATION LEAGUE CONFERENCE DIVISION TEAM TEAMS WIN WON WINS LOST LOSS POINTS HALF QUARTER PERIOD
+    SUN MON TUE WED THU FRI SAT JAN FEB MAR APR MAY JUN JUL AUG SEP SEPT OCT NOV DEC`.split(/\s+/)
 );
 
 // ^ Swap the binary bits. Only the last low 7 bits need to be XOR'd. Flip only bits 0 and 2 (e.g. 010 becomes 111 and 011 becomes 110)
@@ -3143,40 +3790,81 @@ function isLetterSwapped(rows) {
 function toggleSportScreenScrambling() {
 
     // ^ If the current page is a Mel Stewart (letter-swap) page and not a SportScreen (XOR) page
-    if (!isSportScreenPage(editorState.finalPageRows) && isLetterSwapped(editorState.finalPageRows)) {
+    // * Once unscrambled, the page reads normally and no longer looks letter-swapped, so it's remembered (in saved work too) as one
+    // * that can be scrambled again. Edits made in between are scrambled along with the rest
+    const entryKey = pageKey(getSelectedPage());
+    const wasLetterSwapped = editorState.sportScreenSchemes.get(entryKey)?.scheme === LETTER_SWAP_SCHEME;
+    const isSwappedNow = !isSportScreenPage(editorState.finalPageRows) && isLetterSwapped(editorState.finalPageRows);
+    if (isSwappedNow || wasLetterSwapped) {
         saveUndoStep();
         letterSwappedRows(editorState.finalPageRows).forEach((rowBytes, rowNumber) => { editorState.finalPageRows[rowNumber] = rowBytes; });
+        editorState.sportScreenSchemes.set(entryKey, { scheme: LETTER_SWAP_SCHEME });
         rememberEdits();
         renderEverything();
-        announceStatus(`${pageLabel(getSelectedPage())} is unscrambled using letter-swap. Undo to go back.`);
+        announceStatus(isSwappedNow
+            ? `${pageLabel(getSelectedPage())} is unscrambled using letter-swap. Use the same button again to scramble it as it was sent; your edits are kept.`
+            : `${pageLabel(getSelectedPage())} has been re-scrambled with letter-swap, including your edits. Undo to go back.`);
         return;
     }
 
     // ^ If the current page is not a SportScreen page, leave it alone
-    if (!isSportScreenPage(editorState.finalPageRows)) {
+    // * A page unscrambled here counts as one even when it no longer looks it: pages whose whole footer was scrambled lose the
+    // * scrambled blanks at the end of row 23 that otherwise identify them (1993 P288, P289, P291)
+    const remembered = editorState.sportScreenSchemes.get(entryKey);
+    const rememberedXor = remembered && remembered.scheme !== LETTER_SWAP_SCHEME ? remembered : null;
+    if (!rememberedXor && !isSportScreenPage(editorState.finalPageRows)) {
         announceStatus("This page isn't scrambled. It isn't one of the scrambles subcarrier services (SportScreen, HSW, SuperSCREEN, CSW) or a letter-swapped page (Mel Stewart's Picks).");
         return;
     }
 
     saveUndoStep();
 
-    const isUnscrambling = isSportScreenScrambled(editorState.finalPageRows);
+    // Scrambled or not, judged with the key the page was unscrambled with when it's known
+    const isScrambledWith = (rows, scheme) => {
+        const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(rows, scheme);
+        return scrambledBlanks > readableBlanks;
+    };
+    const isUnscrambling = rememberedXor
+        ? isScrambledWith(editorState.finalPageRows, rememberedXor.scheme)
+        : isSportScreenScrambled(editorState.finalPageRows);
+
+    // Which key and footer style: worked out from the scrambled page, and remembered for scrambling it again
+    const key = entryKey;
+    const footer = editorState.finalPageRows[SPORTSCREEN_FOOTER_ROW];
+    if (isUnscrambling && !rememberedXor) {
+        const scheme = sportScreenSchemeOf(editorState.finalPageRows);
+        editorState.sportScreenSchemes.set(key, { scheme, wholeFooter: Boolean(footer) && isWholeFooterScrambled(footer, scheme) });
+    }
+    const { scheme, wholeFooter } = editorState.sportScreenSchemes.get(key) ?? { scheme: "original", wholeFooter: false };
+    const xorRow = (rowBytes, lastColumn = COLUMN_COUNT - 1) => rowBytes.forEach((byteValue, column) => {
+        if (column <= lastColumn) rowBytes[column] = (byteValue & SEVEN_BIT_MASK) ^ sportScreenKeyFor(column, scheme);
+    });
+
+    // Rows whose columns 32-39 never arrived (their extension packet was lost, so the converter left plain spaces) are left as spaces.
+    // Scrambled, those columns are never plain spaces, as no column's key there is 0. They're remembered so scrambling again leaves them too
+    const rows = editorState.finalPageRows;
+    if (isUnscrambling) {
+        const missingEnds = [];
+        for (let rowNumber = SPORTSCREEN_FIRST_ROW; rowNumber <= SPORTSCREEN_LAST_ROW; rowNumber++) {
+            if (rows[rowNumber] && hasMissingEnd(rows[rowNumber])) missingEnds.push(rowNumber);
+        }
+        editorState.sportScreenSchemes.set(key, { ...editorState.sportScreenSchemes.get(key), missingEnds });
+    }
+    const missingEnds = new Set(editorState.sportScreenSchemes.get(key)?.missingEnds ?? []);
 
     // ^ If the current page is a SportScreen page, apply descrambling
     for (let rowNumber = SPORTSCREEN_FIRST_ROW; rowNumber <= SPORTSCREEN_LAST_ROW; rowNumber++) {
-        const rowBytes = editorState.finalPageRows[rowNumber];
-        if (!rowBytes) continue;
-
-        // Process every byte with XOR
-        rowBytes.forEach((byteValue, column) => { rowBytes[column] = (byteValue & SEVEN_BIT_MASK) ^ sportScreenKeyFor(column); });
+        const rowBytes = rows[rowNumber];
+        if (rowBytes) xorRow(rowBytes, missingEnds.has(rowNumber) ? EXTENSION_FIRST_COLUMN - 1 : COLUMN_COUNT - 1);
     }
 
-    const footer = editorState.finalPageRows[SPORTSCREEN_FOOTER_ROW];
-    if (footer && isFooterCodeScrambled(footer) === isUnscrambling) editorState.finalPageRows[SPORTSCREEN_FOOTER_ROW] = toggledFooterCode(footer);
+    // Row 23: all of it on later pages, otherwise only the code at its start
+    if (footer && wholeFooter) xorRow(footer);
+    else if (footer && isFooterCodeScrambled(footer) === isUnscrambling) editorState.finalPageRows[SPORTSCREEN_FOOTER_ROW] = toggledFooterCode(footer);
 
     renderEverything();
 
-    announceStatus(isSportScreenScrambled(editorState.finalPageRows)
+    announceStatus(!isUnscrambling
         ? `${pageLabel(getSelectedPage())} has been re-scrambled, as was seen by those without a decoder. Undo to go back.`
         : `${pageLabel(getSelectedPage())} is unscrambled. Rows 1-22 now read as how those with a decoder saw them; Undo to go back.`);
 }
@@ -3598,6 +4286,8 @@ function saveSession() {
         removedPageKeys: [...editorState.removedPageKeys],
         separatedTransmissions: [...editorState.separatedTransmissions],
         removalSteps: editorState.removalSteps,
+        // Pages unscrambled in the editor, and how, so they can be scrambled again the same way after reopening (the later key, or letter-swap)
+        unscrambledPages: Object.fromEntries(editorState.sportScreenSchemes),
         editedPageRows: Object.fromEntries(
             [...editorState.editedPageRows].map(([key, rows]) => [key, rows.map(rowToHex)])),
         importedPages: Object.fromEntries(editorState.importedPages),
@@ -3702,6 +4392,7 @@ async function restoreSession(session, onProgress) {
     await loadPages(pages, { separatedTransmissions: session.separatedTransmissions ?? [], unattributed, onProgress });
 
     session.removedPageKeys?.forEach(key => editorState.removedPageKeys.add(key));
+    Object.entries(session.unscrambledPages ?? {}).forEach(([key, how]) => editorState.sportScreenSchemes.set(key, how));
     Object.entries(session.importedPages ?? {}).forEach(([key, source]) => editorState.importedPages.set(key, source));
     Object.entries(session.rowsFromOtherSamples ?? {}).forEach(([key, rows]) => {
         editorState.rowsFromOtherSamples.set(key, new Map(Object.entries(rows).map(([rowNumber, source]) => [Number(rowNumber), source])));
@@ -3963,11 +4654,13 @@ function getCellFromPointer(canvas, pointerEvent) {
     const canvasBounds = canvas.getBoundingClientRect();
 
     // This is 0 when the canvas has now row numbers
-    const gutterWidth = canvas.width - PAGE_WIDTH;
+    const pageWidth = canvas.pageWidth ?? canvas.width;
+    const pageHeight = canvas.pageHeight ?? canvas.height;
+    const gutterWidth = pageWidth - PAGE_WIDTH;
 
     // Convert from screen pixels (the canvas is scaled by CSS) to canvas pixels
-    const canvasX = (pointerEvent.clientX - canvasBounds.left) / canvasBounds.width * canvas.width;
-    const canvasY = (pointerEvent.clientY - canvasBounds.top) / canvasBounds.height * canvas.height;
+    const canvasX = (pointerEvent.clientX - canvasBounds.left) / canvasBounds.width * pageWidth;
+    const canvasY = (pointerEvent.clientY - canvasBounds.top) / canvasBounds.height * pageHeight;
 
     return {
         column: clampColumn(Math.floor((canvasX - gutterWidth) / CELL_WIDTH)),
@@ -4133,6 +4826,7 @@ window.addEventListener("beforeunload", event => {
 elements.pageFilter.addEventListener("input", renderPageList);
 elements.highlightMissingOptions.addEventListener("change", renderEverything);
 elements.revealOption.addEventListener("change", renderEverything);
+elements.controlCodesOption.addEventListener("change", renderEverything);
 elements.spellingOption?.addEventListener("change", () => { if (editorState.selectedPageIndex >= 0) renderPageViews(); });
 
 // Either switch rebuilds the page list and stays on the same page number
@@ -4149,6 +4843,24 @@ elements.groupOption?.addEventListener("change", rebuildPageListKeepingNumber);
 
 document.querySelectorAll('input[name="cmSet"]').forEach(radio => radio.addEventListener("change", renderCharacterMap));
 
+
+// The editing windows are drawn at the size they're shown, so draw them again when that changes (the window is resized, or zoomed)
+if (typeof ResizeObserver === "function") {
+    let lastSizes = "";
+    const resizeObserver = new ResizeObserver(entries => {
+        entries.forEach(entry => { entry.target.displayedWidth = entry.borderBoxSize?.[0]?.inlineSize ?? entry.target.getBoundingClientRect().width; });
+        const sizes = [elements.finalCanvas, elements.comparedCanvas].map(canvas => canvas.displayedWidth).join() + `@${window.devicePixelRatio}`;
+        if (sizes === lastSizes) return;
+        lastSizes = sizes;
+        if (editorState.selectedPageIndex >= 0) renderPageViews();
+    });
+    resizeObserver.observe(elements.finalCanvas);
+    resizeObserver.observe(elements.comparedCanvas);
+}
+
+// Say what the code under the pointer does, in either window
+trackHoveredCell("final", elements.finalCanvas);
+trackHoveredCell("compared", elements.comparedCanvas);
 
 // Final rendered page with cursor and editing abilities. A click puts the cursor there and dragging selects characters to copy (the cursor stays where the drag began)
 let isDraggingFinalSelection = false;
@@ -4374,7 +5086,14 @@ takeNewerSharedClipboard();
 // Once the web font has loaded, measure it again and redraw
 document.fonts?.load(VIEWER_FONT).then(() => {
     fitViewerFontToCell();
+    crispTextCache.clear();   // characters drawn before it loaded used a fallback font
     renderCharacterMap();
+    renderEverything();
+}).catch(() => { });
+
+// Control code labels made before Open Sans loaded used a fallback font, so make them again once it has
+document.fonts?.load(CONTROL_CODE_FONT).then(() => {
+    crispTextCache.clear();
     renderEverything();
 }).catch(() => { });
 announceStatus("Open a T42 file or saved work (Session JSON) to start.");

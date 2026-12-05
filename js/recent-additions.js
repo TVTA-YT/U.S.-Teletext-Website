@@ -99,7 +99,7 @@
             container.innerHTML = `
             <div class="table-responsive overflow-y-auto recent-table-scroll" id="${escHtml(tableId)}">
                 <table class="table table-bordered table-custom-blue table-striped align-middle text-center text-white">
-                    <caption class="sr-only">${escHtml(caption)}</caption>
+                    <caption class="visually-hidden">${escHtml(caption)}</caption>
                     <thead>
                         <tr class="align-middle">${headHtml}</tr>
                     </thead>
@@ -186,7 +186,7 @@
                     cell: (row) => {
                         const url = getViewerUrl(row);
                         if (!url) return escHtml(row.Date);
-                        return `<a href="${escHtml(url)}" class="text-white fw-bold">${escHtml(row.Date)}<span class="sr-only">, open in teletext viewer</span></a>`;
+                        return `<a href="${escHtml(url)}" class="text-white fw-bold">${escHtml(row.Date)}<span class="visually-hidden">, open in teletext viewer</span></a>`;
                     },
                 },
                 { header: "Date Available", cell: (row) => escHtml(row.Date_Viewable) },

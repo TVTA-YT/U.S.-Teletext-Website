@@ -64,6 +64,53 @@
                 border: 4px solid #152de3 !important;
             }
 
+            .sample-availability-count-table th,
+            .sample-availability-count-table td {
+                min-width: 6.5rem;
+            }
+
+            .sample-availability-count-table .logo-heading img {
+                /* width: 100%; */
+                max-width: 8rem;
+            }
+
+            .logo-heading img {
+                display: block;
+                margin-inline: auto;
+            }
+
+            .logo-heading .dark-mode-image {
+                display: none;
+            }
+
+            [data-bs-theme="dark"] .logo-heading .light-mode-image {
+                display: none;
+            }
+
+            [data-bs-theme="dark"] .logo-heading .dark-mode-image {
+                display: block;
+            }
+
+            .abc-logo {
+                width: 25%;
+            }
+
+            .kcet-logo {
+                width: 50%;
+            }
+
+            .ket-logo {
+                width: 40%;
+            }
+
+            .pptn-logo {
+                width: 45%;
+            }
+
+            .wha-logo {
+                width: 30%;
+            }
+
             th,
             td {
                 background-color: transparent !important;
@@ -303,55 +350,69 @@
                     </table>
                 </div>
                 <div class="pt-4 pb-4" id="sample-availability-count">
-                    <p class="fs-3 text-center">Available Samples by Service</p>
+                    <p class="fs-3 text-center mb-0">Available Samples by Service</p>
+                    <p class="text-center">(on mobile, scroll the table for more services)</p>
                     <div class="table-responsive">
                         <table class="table table-bordered text-center submission-count-table sample-availability-count-table text-m">
                             <thead>
                                 <tr class="align-middle">
-                                    <th>ABC PLUS</th>
-                                    <th>KCET Newsline</th>
-                                    <th>
-                                        <span aria-hidden="true">KET AGTEXT</span>
-                                        <span class="sr-only">Kentucky Educational Television AgText</span>
+                                    <th class="logo-heading">
+                                        <img src="../images/ABC_black.png" alt="" class="light-mode-image abc-logo" />
+                                        <img src="../images/ABC_green.png" alt="" class="dark-mode-image abc-logo" />
                                     </th>
-                                    <th>
-                                        <span aria-hidden="true">IPTV AGIDS</span>
-                                        <span class="sr-only">Iowa Public Television Agricultural InfoData Service</span>
+                                    <th class="logo-heading">
+                                        <img src="../images/KCET_black.png" alt="" class="kcet-logo light-mode-image" />
+                                        <img src="../images/KCET_green.png" alt="" class="kcet-logo dark-mode-image" />
+                                        <span class="visually-hidden">KCET News Line</span>
                                     </th>
-                                    <th>
-                                        <span aria-hidden="true">PENNTEXT</span>
-                                        <span class="sr-only"><span class="sr-only">Penn Text</span></span>
+                                    <th class="logo-heading">
+                                        <img src="../images/KET_black.png" alt="" class="ket-logo light-mode-image" />
+                                        <img src="../images/KET_green.png" alt="" class="ket-logo dark-mode-image" />
+                                        <span class="visually-hidden">Kentucky Educational Television AgText</span>
                                     </th>
-                                    <th>
-                                        <span aria-hidden="true">Wis. Infotext</span>
-                                        <span class="sr-only"><span class="sr-only">Wisconsin Infotext</span></span>
+                                    <th class="logo-heading">
+                                        <img src="../images/IPTV_black.png" alt="" class="w-100 light-mode-image" />
+                                        <img src="../images/IPTV_green.png" alt="" class="w-100 dark-mode-image" />
+                                        <span class="visually-hidden">Iowa Public Television Agricultural InfoData Service</span>
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/PPTN_black.png" alt="" class="pptn-logo light-mode-image" />
+                                        <img src="../images/PPTN_green.png" alt="" class="pptn-logo dark-mode-image" />
+                                        <span class="visually-hidden">Penn Text</span>
+                                    </th>
+                                    <th class="logo-heading">
+                                        <img src="../images/WHA_black.png" alt="" class="wha-logo light-mode-image" />
+                                        <img src="../images/WHA_green.png" alt="" class="wha-logo dark-mode-image" />
+                                        <span class="visually-hidden">Wisconsin Infotext</span>
                                     </th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr class="table-row-color">
                                     <td>
-                                        <span class="sr-only">Available ABC PLUS samples:</span>
+                                        <span class="visually-hidden">Available ABC PLUS samples:</span>
                                         <span class="fw-bolder" id="abc-plus-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available KCET Newsline samples:</span>
+                                        <span class="visually-hidden">Available KCET Newsline samples:</span>
                                         <span class="fw-bolder" id="kcet-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Kentucky Educational Television AgText samples:</span>
+                                        <span class="visually-hidden">Available Kentucky Educational Television AgText samples:</span>
                                         <span class="fw-bolder" id="ket-agtext-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Iowa Public Television Agricultural InfoData Service samples:</span>
+                                        <span class="visually-hidden"
+                                            >Available Iowa Public Television Agricultural InfoData Service samples:</span
+                                        >
                                         <span class="fw-bolder" id="iptv-agids-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Penn Text Service samples:</span>
+                                        <span class="visually-hidden">Available Penn Text Service samples:</span>
                                         <span class="fw-bolder" id="penntext-count"></span>
                                     </td>
                                     <td>
-                                        <span class="sr-only">Available Wisconsin InfoText (text service) samples:</span>
+                                        <span class="visually-hidden">Available Wisconsin InfoText (text service) samples:</span>
                                         <span class="fw-bolder" id="wisconsin-infotext-text-count"></span>
                                     </td>
                                 </tr>

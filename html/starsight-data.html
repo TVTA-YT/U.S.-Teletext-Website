@@ -59,6 +59,15 @@
                 font-weight: bold;
             }
 
+            .h4 {
+                display: block;
+                /* width: 200%; */
+                line-height: 2;
+                transform: scaleX(1.5) scaleY(2);
+                transform-origin: left top;
+                margin-bottom: 25px;
+            }
+
             .btn:not(#themeFab, .theme-choice) {
                 border-radius: 24px;
                 background-color: rgb(62, 134, 243);
@@ -77,6 +86,113 @@
                 align-items: center;
                 justify-content: center;
                 z-index: 2000;
+            }
+
+            .news-page-list {
+                max-height: 60vh;
+                overflow-y: auto;
+            }
+
+            .news-meta {
+                margin-top: 20px;
+                padding-bottom: 5px;
+            }
+
+            /* News tab: each section gets its own card colors (--news-bg, --news-fg, --news-accent) */
+            .news-card {
+                font-family: "Bedstead", monospace;
+                --news-bg: #1f2d4d;
+                --news-fg: #ffffff;
+                --news-accent: #ffd54a;
+                background-color: var(--news-bg);
+                color: var(--news-fg);
+                border-color: var(--news-accent);
+            }
+            .news-card .news-meta {
+                opacity: 0.8;
+            }
+
+            .news-card .news-highlight,
+            .news-card .news-status {
+                color: var(--news-accent);
+            }
+
+            /* National News */
+            .news-card[data-section="3"] {
+                --news-bg: #00f !important;
+                --news-accent: #ff0 !important;
+            }
+
+            /* World News */
+            .news-card[data-section="4"] {
+                --news-bg: #700070 !important;
+                --news-accent: #f0f !important;
+            }
+
+            /* News Extra */
+            .news-card[data-section="5"] {
+                --news-bg: #6b1d1d !important;
+                --news-accent: #ffd0a0 !important;
+            }
+
+            /* Entertainment */
+            .news-card[data-section="10"] {
+                --news-bg: #7a1f5c !important;
+                --news-accent: #ffe08a !important;
+            }
+
+            /* Weather */
+            .news-card[data-section="6"] {
+                --news-bg: #1c91a4 !important;
+                --news-accent: #ff0 !important;
+            }
+
+            /* Sports Stories */
+            .news-card[data-section="7"] {
+                --news-bg: #00b629 !important;
+                --news-accent: #ffe96b !important;
+            }
+
+            /* Pro Scores */
+            .news-card[data-section="8"] {
+                --news-bg: #1f9781 !important;
+                --news-accent: #9ff0ff !important;
+            }
+
+            /* College Scores */
+            .news-card[data-section="9"] {
+                --news-bg: #c0730f !important;
+                --news-accent: #ffe96b !important;
+            }
+
+            /* Horoscopes */
+            .news-card[data-section="11"] {
+                --news-bg: #380088 !important;
+                --news-accent: #ffe08a !important;
+            }
+
+            /* Business Headlines */
+            .news-card[data-section="12"] {
+                --news-bg: #5a4a0b !important;
+                --news-accent: #ffffff !important;
+            }
+
+            /* Business Extra */
+            .news-card[data-section="13"] {
+                --news-bg: #6a3b0b !important;
+                --news-accent: #ffffff !important;
+            }
+
+            /* About StarSight */
+            .news-card[data-section="14"] {
+                --news-bg: #3a3f47 !important;
+                --news-accent: #9fd0ff !important;
+            }
+
+            @media (max-width: 767.98px) {
+                .news-page-list {
+                    max-height: 40vh;
+                }
             }
 
             #programSearchResults {
@@ -301,25 +417,61 @@
                     light blue contain their original program description. Conversely, those colored light gray do not have a description.
                 </p>
                 <hr aria-hidden="true" />
-                <div class="mb-3 program-search">
-                    <label for="programSearchInput">Search for a program</label>
-                    <input type="text" class="form-control" id="programSearchInput" />
-                    <ul class="list-unstyled" id="programSearchResults"></ul>
-                </div>
-                <div class="starsight pb-4" id="epg-table">
-                    <div class="starsight-title">S T A R S I G H T</div>
-                    <div class="starsight-date" id="date"></div>
-                    <div class="day-selection"></div>
-                    <div class="guide">
-                        <div class="date-column text-white"></div>
-                        <div class="service-column">
-                            <div class="service-header text-white" id="services">SERVICE</div>
+                <ul class="nav nav-tabs nav-fill mb-3 d-none" id="starsightTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link active"
+                            id="guideTab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#guidePane"
+                            type="button"
+                            role="tab"
+                            aria-controls="guidePane"
+                            aria-selected="true"
+                        >
+                            Guide
+                        </button>
+                    </li>
+                    <li class="nav-item d-none" id="newsTabItem" role="presentation">
+                        <button
+                            class="nav-link"
+                            id="newsTab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#newsPane"
+                            type="button"
+                            role="tab"
+                            aria-controls="newsPane"
+                            aria-selected="false"
+                        >
+                            News
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="guidePane" role="tabpanel" aria-labelledby="guideTab" tabindex="0">
+                        <div class="mb-3 program-search">
+                            <label for="programSearchInput">Search for a program</label>
+                            <input type="text" class="form-control" id="programSearchInput" />
+                            <ul class="list-unstyled" id="programSearchResults"></ul>
                         </div>
-                        <div class="guide-scroll">
-                            <div class="time-row text-white" id="time"></div>
+                        <div class="starsight pb-4" id="epg-table">
+                            <div class="starsight-title">S T A R S I G H T</div>
+                            <div class="starsight-date" id="date"></div>
+                            <div class="day-selection"></div>
+                            <div class="guide">
+                                <div class="date-column text-white"></div>
+                                <div class="service-column">
+                                    <div class="service-header text-white" id="services">SERVICE</div>
+                                </div>
+                                <div class="guide-scroll">
+                                    <div class="time-row text-white" id="time"></div>
+                                </div>
+                            </div>
+                            <div class="starsight-mobile" id="starsight-guide-mobile"></div>
                         </div>
                     </div>
-                    <div class="starsight-mobile" id="starsight-guide-mobile"></div>
+                    <div class="tab-pane fade" id="newsPane" role="tabpanel" aria-labelledby="newsTab" tabindex="0"></div>
+                    <div class="tab-pane fade" id="infoPane" role="tabpanel" aria-labelledby="infoTab" tabindex="0"></div>
                 </div>
                 <div class="pb-3" id="return-to-available-samples-button">
                     <a href="starsight.html" class="btn btn-primary form-control" tabindex="-1" role="button">
@@ -462,6 +614,7 @@
         </footer>
         <script src="../js/color-modes.js"></script>
         <script src="../js/image-modal.js"></script>
+        <script src="../js/starsight-news.js"></script>
         <script src="../js/starsight.js"></script>
     </body>
 </html>

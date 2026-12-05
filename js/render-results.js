@@ -129,7 +129,7 @@ async function renderResults(config) {
 
         // Screen readers read this; the banner/typed text beside it is aria-hidden
         const srSpan = document.createElement('span');
-        srSpan.className = 'sr-only';
+        srSpan.className = 'visually-hidden';
         srSpan.textContent = spokenText;
         heading.appendChild(srSpan);
 
@@ -489,7 +489,7 @@ function applyScrollIfNeeded(section, rowCount, label) {
 // visibleHtml: the raw HTML that should be seen but not spoken
 // spokenText: the plain text a screen reader should say instead
 function renderAccessibleCell(visibleHtml, spokenText, extraAttributes = '') {
-    return `<td${extraAttributes}><span class="cell-wrap"><span aria-hidden="true" class="table-result">${visibleHtml}</span><span class="sr-only">${escapeHtml(spokenText)}</span></span></td>`;
+    return `<td${extraAttributes}><span class="cell-wrap"><span aria-hidden="true" class="table-result">${visibleHtml}</span><span class="visually-hidden">${escapeHtml(spokenText)}</span></span></td>`;
 }
 
 // The ID to show in links: the public NAT ID, or the IA ID for any sample that doesn't have one yet
@@ -682,7 +682,7 @@ function appendRow(tbody, row, columns, dataset) {
 
     // For screen readers
     if (isNotCleaned) {
-        const firstSr = tr.querySelector('td .sr-only');
+        const firstSr = tr.querySelector('td .visually-hidden');
         if (firstSr) firstSr.textContent = `Sample not yet cleaned. ${firstSr.textContent}`;
     }
 

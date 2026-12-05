@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         edutel: "Edutel",
         electra: "Electra",
         extravision: "ExtraVision",
+        gemstar: "Gemstar",
         iptvAgids: "Iowa Public Television AGIDS",
         kcet: "KCET",
         ketAgtext: "KET AgText",
@@ -29,14 +30,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Banner image base names in images/banners/light/<name>_light.png and images/banners/dark/<name>.png
     // Services not listed here keep a plain text heading
     const DATASET_BANNERS = {
+        acquire: "Acquire",
         abcPlus: "ABC-PLUS",
         datavizion: "DaTaVizion",
         edutel: "Edutel",
         electra: "Electra",
         extravision: "CBS-ExtraVision",
+        gemstar: "Gemstar",
         iptvAgids: "IPTV-AGIDS",
-        kcet: "KCET",
-        ketAgtext: "KET",
+        kcet: "KCET-Newsline",
+        ketAgtext: "KET-AGTEXT",
         keyfax: "Keyfax",
         nbcTeletext: "NBC-Teletext",
         penntext: "PENNTEXT",
@@ -44,7 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         starsight: "StarSight",
         virtext: "Virtext",
         wisconsinInfotextText: "WISINFOTEXT",
-        wisconsinInfotextTeletext: "WISINFOTEXT"
+        wisconsinInfotextTeletext: "WISINFOTEXT_Teletext"
     };
 
     const STAUTS_LABELS = {
@@ -152,7 +155,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!url) return "-";
         return contextLink(
             url,
-            el("i", { className: "bi bi-file-zip-fill", "aria-hidden": "true" }),
+            el("i", { className: "bi bi-file-zip-fill text-white", "aria-hidden": "true" }),
             `Download ${recordDescription(row)} from the Internet Archive`,
             true
         );
@@ -173,26 +176,34 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Bootstrap HTML file icon for text page links. Hidden from screen readers; the link's hidden text describes it
     function htmlIcon() {
-        return el("i", { className: "bi bi-filetype-html", "aria-hidden": "true" });
+        return el("i", { className: "bi bi-filetype-html text-white", "aria-hidden": "true" });
     }
 
-    // StarSight guide link: starsight-data.html?json=%2Ffiles%2FStarSight%2FMTV_1996-04-28.json
+    // EPG guide pages, by dataset key: which viewer page opens the listings and which R2 folder holds the JSON
+    const EPG_VIEWERS = {
+        starsight: { page: "starsight-data.html", folder: "StarSight", name: "StarSight" },
+        gemstar: { page: "gemstar-data.html", folder: "Gemstar", name: "Gemstar" }
+    };
+
+    // EPG guide link, e.g. starsight-data.html?json=%2Ffiles%2FStarSight%2FMTV_1996-04-28.json
+    // or gemstar-data.html?json=%2Ffiles%2FGemstar%2F...json
     // Accepts the JSON path stored as "StarSight/MTV_1996-04-28.json", "/files/StarSight/...", "files/StarSight/...",
-    // or just "MTV_1996-04-28" (the "StarSight/" folder and ".json" are added when missing)
-    function starsightLink(row) {
+    // or just "MTV_1996-04-28" (the service's folder and ".json" are added when missing)
+    function epgLink(datasetKey, row) {
+        const viewer = EPG_VIEWERS[datasetKey] ?? EPG_VIEWERS.starsight;
         const stored = [row.Data, row.Dataset_Name].map(value => String(value ?? "").trim()).find(hasRealValue);
         if (!stored || /^[a-z][a-z0-9+.-]*:/i.test(stored)) return "-";
 
         let key = stored.replace(/^(\.\.\/|\.\/|\/)+/, "").replace(/^files\//i, "");
-        if (!key.includes("/")) key = `StarSight/${key}`;
+        if (!key.includes("/")) key = `${viewer.folder}/${key}`;
         if (!/\.json$/i.test(key)) key = `${key}.json`;
 
         const params = new URLSearchParams({ json: `/files/${key}` });
 
         return contextLink(
-            `starsight-data.html?${params}`,
-            el("i", { className: "bi bi-calendar-week text-black", "aria-hidden": "true" }),
-            `View StarSight listings for ${recordDescription(row)}`
+            `${viewer.page}?${params}`,
+            el("i", { className: "bi bi-calendar-week text-white", "aria-hidden": "true" }),
+            `View ${viewer.name} listings for ${recordDescription(row)}`
         );
     }
 
@@ -211,7 +222,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Text services with two pages (ABC PLUS, IPTV AGIDS, PENNTEXT, Wisconsin Infotext Text)
         if ("TEXT1" in sampleRow || "TEXT2" in sampleRow) {
             return {
-                headers: ["Text 1", "Text 2"],
+                headers: ["TXT1", "TXT2"],
                 cells: row => [
                     siteFileLink(row.TEXT1, htmlIcon(), `View text page 1 for ${recordDescription(row)}`),
                     siteFileLink(row.TEXT2, htmlIcon(), `View text page 2 for ${recordDescription(row)}`)
@@ -227,11 +238,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             };
         }
 
-        // StarSight EPG listings
+        // EPG listings: StarSight opens starsight-data.html, Gemstar opens gemstar-data.html
         if (group.type === "epg") {
             return {
                 headers: ["View"],
-                cells: row => [starsightLink(row)]
+                cells: row => [epgLink(group.dataset, row)]
             };
         }
 
@@ -277,7 +288,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             "aria-label": caption
         }, [
             el("table", {
-                className: "table table-primary table-striped table-bordered align-middle text-center mb-0"
+                className: "table custom-results-table table-striped table-bordered align-middle text-center mb-0"
             }, [
                 el("caption", {
                     className: "visually-hidden",

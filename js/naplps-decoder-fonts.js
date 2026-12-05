@@ -381,13 +381,13 @@
                 }]
         },
         "tu1000x": {
-            "label": "Panasonic TU-1000X decoder",
+            "label": "Panasonic TU-2000X decoder",
             "grid": [256, 200],
-            "credit": "TU-1000X Normal by itogi, from Panasonic TU-1000X decoder ROM dumps provided by Famicoman. CC0 1.0.",
+            "credit": "TU-2000X Normal by itogi, from Panasonic TU-2000X decoder ROM dumps provided by Famicoman. CC0 1.0.",
             "links": ["https://fontstruct.com/fontstructions/show/2930861"],
             "faces": [
                 {
-                    "name": "tu1000x-normal",
+                    "name": "tu2000x-normal",
                     "w": 6,
                     "h": 9,
                     "glyphs": {
@@ -438,7 +438,7 @@
                         "77": [0, 34, 54, 42, 34, 34, 34, 34, 0],
                         "78": [0, 36, 52, 44, 36, 36, 36, 36, 0],
                         "79": [0, 28, 34, 34, 34, 34, 34, 28, 0],
-                        "80": [0, 24, 36, 36, 56, 32, 32, 32, 0],
+                        "80": [0, 56, 36, 36, 56, 32, 32, 32, 0],
                         "81": [0, 28, 34, 34, 34, 42, 36, 26, 0],
                         "82": [0, 56, 36, 36, 56, 40, 36, 36, 0],
                         "83": [0, 28, 32, 32, 24, 4, 4, 56, 0],

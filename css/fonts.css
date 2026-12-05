@@ -80,11 +80,11 @@
 }
 
 @font-face {
-    font-family: 'TU 1000x Regular';
+    font-family: 'TU 2000x Regular';
     src:
-    url(../fonts/tu-1000x-normal.ttf) format("truetype"),
-    url(../fonts/tu-1000x-normal.woff) format("woff"),
-    url(../fonts/tu-1000x-normal.woff2) format("woff2");
+    url(../fonts/tu-2000x-normal.ttf) format("truetype"),
+    url(../fonts/tu-2000x-normal.woff) format("woff"),
+    url(../fonts/tu-2000x-normal.woff2) format("woff2");
     font-weight: normal;
 }
 

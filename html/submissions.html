@@ -367,7 +367,7 @@
                         <div class="mb-3">
                             <label for="programTitle" class="form-label">
                                 <span aria-hidden="true">Enter program title(s) <i>(enclose multiple in parenthesis)</i></span>
-                                <span class="sr-only">Enter program title or titles</span>
+                                <span class="visually-hidden">Enter program title or titles</span>
                             </label>
                             <input
                                 type="text"
@@ -407,7 +407,7 @@
                         <div class="mb-3">
                             <label for="submissionFile" class="form-label">
                                 <span aria-hidden="true">Provide your submission</span>
-                                <span class="sr-only">Provide your submission</span>
+                                <span class="visually-hidden">Provide your submission</span>
                             </label>
                             <input
                                 type="file"
@@ -419,8 +419,8 @@
                                 required
                             />
                             <div id="submissionFileHelp" class="form-text">
-                                Accepted file types: T33, T34, PNG, HTML, or ZIP. Up to 10 files (95 MB total) can be sent at once. If submitting more than this,
-                                submit in smaller batches.
+                                Accepted file types: T33, T34, PNG, HTML, or ZIP. Up to 10 files (95 MB total) can be sent at once. If
+                                submitting more than this, submit in smaller batches.
                             </div>
                         </div>
                         <div class="mb-3">
@@ -453,7 +453,7 @@
                         </div>
                         <label for="sumbissionName" class="form-label">
                             <span aria-hidden="true">Uploader name (optional)</span>
-                            <span class="sr-only">Uploader name (optional)</span>
+                            <span class="visually-hidden">Uploader name (optional)</span>
                         </label>
                         <input
                             type="text"
@@ -465,10 +465,10 @@
                         <div id="submissionNameHelp" class="form-text text-primary">You can use a moniker if you'd like</div>
                     </div>
                     <!-- Honeypot that is hidden from users but filled in by bots -->
-                     <div aria-hidden="true" style="position: absolute; left: -10000px;">
+                    <div aria-hidden="true" style="position: absolute; left: -10000px">
                         <label for="website">Leave this empty</label>
-                        <input type="text" name="_gotcha" id="website" tabindex="-1" autocomplete="off">
-                     </div>
+                        <input type="text" name="_gotcha" id="website" tabindex="-1" autocomplete="off" />
+                    </div>
                     <div class="mb-4">
                         <div class="cf-turnstile pb-2" data-sitekey="0x4AAAAAAFacw5QJpyc6MUab"></div>
                         <!-- Upload progress and the result of each submission (filled in by add-new-form.js) -->

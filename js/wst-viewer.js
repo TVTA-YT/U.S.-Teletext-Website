@@ -10,7 +10,7 @@ const FLASH_TICKS = 5;
 const HEADER_TICKS = 2;
 
 // If a page has subpages, the next page will show after 10 seconds
-const SUBPAGE_TICKS = 100;
+const SUBPAGE_TICKS = 200;
 
 // A requested page will appear between 0.4 and 1.2 seconds after it is requested
 const SEARCH_MIN_TICKS = 4;
@@ -49,7 +49,6 @@ const getElement = id => document.getElementById(id);
 const elements = {
     screen: getElement("screen"),
     canvas: getElement("pageCanvas"),
-    sourceName: getElement("sourceName"),
     backLink: getElement("backLink"),
     pageInfo: getElement("pageInfo"),
     pageFlags: getElement("pageFlags"),
@@ -200,7 +199,6 @@ function loadSample(data, sourceName) {
     viewer.entryDigits = "";
     viewer.isHolding = false;
 
-    elements.sourceName.textContent = sourceName;
     renderPageSelect();
 
     const subpageCount = [...pagesByNumber.values()].reduce((total, subpage) => total + subpage.length, 0);
@@ -362,6 +360,8 @@ function goToPage(number) {
 * Rows 1-22 were scrambled so only their own decoders could read them. The scrambled lines appear as random text and mosaic characters.
 * These services shared the same encryption system.
 * Each 7-bit character is XORed with a 20-column pattern that starts at column 3; nothing else changes it. XOR undoes itself, so the same step scrambles the page again
+* Later pages (1996 TBS P286-P299: CBK and NHL lines, ProPicks, scores) use a second key: the same for columns 0-9, then a 6-byte cycle from column 10.
+* Some later pages also scramble all of row 23 instead of just the code at its start
 */
 
 // ! Key for descrambling SportScreen pages
@@ -380,10 +380,48 @@ const SPORTSCREEN_LAST_ROW = 22;
 // ! Row 23 is partially left alone because the phone number is plaintext, but the text before it is de-scrambled
 const SPORTSCREEN_FOOTER_ROW = 23;
 
-const sportScreenKeyFor = column => SPORTSCREEN_KEY[(column - 3 + SPORTSCREEN_KEY.length) % SPORTSCREEN_KEY.length];
+// ! The later key's cycle, from column 10
+const SPORTSCREEN_LATER_CYCLE = [0x20, 0x01, 0x3e, 0x05, 0x04, 0x03];
+const SPORTSCREEN_LATER_FROM_COLUMN = 10;
+const SPORTSCREEN_SCHEMES = ["original", "later"];
+
+const sportScreenKeyFor = (column, scheme = "original") => scheme === "later" && column >= SPORTSCREEN_LATER_FROM_COLUMN
+    ? SPORTSCREEN_LATER_CYCLE[(column - SPORTSCREEN_LATER_FROM_COLUMN) % SPORTSCREEN_LATER_CYCLE.length]
+    : SPORTSCREEN_KEY[(column - 3 + SPORTSCREEN_KEY.length) % SPORTSCREEN_KEY.length];
+
+// & Blank cells in one row both ways, for one key
+function countRowBlanks(rowBytes, scheme) {
+    let readableBlanks = 0;
+    let scrambledBlanks = 0;
+    (rowBytes ?? []).forEach((byteValue, column) => {
+        if (byteValue === SPACE) readableBlanks++;
+        else if (byteValue === (SPACE ^ sportScreenKeyFor(column, scheme))) scrambledBlanks++;
+    });
+    return { readableBlanks, scrambledBlanks };
+}
+
+// & The key a scrambled page uses. The later key has to find clearly more scrambled blank cells (it matches all 40 columns of a
+// & later page, the original only the first 10), so a page that neither reads well stays with the original
+const SPORTSCREEN_LATER_KEY_MARGIN = 1.5;
+function sportScreenSchemeOf(rows) {
+    const original = countSportScreenBlanks(rows, "original").scrambledBlanks;
+    const later = countSportScreenBlanks(rows, "later").scrambledBlanks;
+    return later > original * SPORTSCREEN_LATER_KEY_MARGIN ? "later" : "original";
+}
+
+// & Whether all of row 23 is scrambled (later pages), rather than only the code at its start
+// * Judged on columns 20-37: older footers have plain text there ("SportScreen 1-702-734-8212"), later ones scrambled blanks.
+// * Columns 38-39 are scrambled blanks on every footer
+const WHOLE_FOOTER_FIRST_COLUMN = 20;
+const WHOLE_FOOTER_LAST_COLUMN = 37;
+function isWholeFooterScrambled(footer, scheme) {
+    const part = (footer ?? []).map((byteValue, column) => column >= WHOLE_FOOTER_FIRST_COLUMN && column <= WHOLE_FOOTER_LAST_COLUMN ? byteValue : null);
+    const { readableBlanks, scrambledBlanks } = countRowBlanks(part, scheme);
+    return scrambledBlanks >= SPORTSCREEN_CODE_COLUMNS && scrambledBlanks > readableBlanks;
+}
 
 // & Count blank cells both ways: plain spaces, and spaces scrambled with their column's key
-function countSportScreenBlanks(rows) {
+function countSportScreenBlanks(rows, scheme = "original") {
 
     // Get raw row counts
     let readableBlanks = 0;
@@ -399,7 +437,7 @@ function countSportScreenBlanks(rows) {
             if (byteValue === SPACE) readableBlanks++;
 
             // Detect a scrambled space
-            else if (byteValue === (SPACE ^ sportScreenKeyFor(column))) scrambledBlanks++;
+            else if (byteValue === (SPACE ^ sportScreenKeyFor(column, scheme))) scrambledBlanks++;
         });
     }
     return { readableBlanks, scrambledBlanks };
@@ -409,16 +447,16 @@ function countSportScreenBlanks(rows) {
 // * A page still scrambled is also recognized by a row's worth of scrambled spaces
 function isSportScreenPage(rows) {
     const footer = rows[SPORTSCREEN_FOOTER_ROW] ?? [];
-    if (footer[38] === (SPACE ^ sportScreenKeyFor(38)) && footer[39] === (SPACE ^ sportScreenKeyFor(39))) return true;
+    if (SPORTSCREEN_SCHEMES.some(scheme => footer[38] === (SPACE ^ sportScreenKeyFor(38, scheme)) && footer[39] === (SPACE ^ sportScreenKeyFor(39, scheme)))) return true;
     if (String.fromCharCode(...footer).includes("SportScreen")) return true;
 
-    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(rows);
+    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(rows, sportScreenSchemeOf(rows));
     return scrambledBlanks >= COLUMN_COUNT && scrambledBlanks > readableBlanks;
 }
 
 // & Scrambled pages show their blank cells as each column's key XOR space instead of spaces
 function isSportScreenScrambled(rows) {
-    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(rows);
+    const { readableBlanks, scrambledBlanks } = countSportScreenBlanks(rows, sportScreenSchemeOf(rows));
     return scrambledBlanks > readableBlanks;
 }
 
@@ -526,10 +564,12 @@ function displayRowsFor(subpage) {
 
     // Toggle the decoder depending on the user's input (keep original or de-scramble)
     const togglesBody = isSportScreenScrambled(rows) === wantsReadable;
+    const scheme = sportScreenSchemeOf(rows);
 
-    // Do the same as above, but for the footer row
+    // Do the same as above, but for the footer row: all of it on later pages, otherwise only the code at its start
     const footer = rows[SPORTSCREEN_FOOTER_ROW];
-    const togglesCode = Boolean(footer) && isFooterCodeScrambled(footer) === wantsReadable;
+    const wholeFooter = Boolean(footer) && isWholeFooterScrambled(footer, scheme);
+    const togglesCode = Boolean(footer) && (wholeFooter ? togglesBody : isFooterCodeScrambled(footer) === wantsReadable);
 
     // Return original rows if nothing needs to be changed
     if (!togglesBody && !togglesCode) return rows;
@@ -540,12 +580,15 @@ function displayRowsFor(subpage) {
         // Preserve missing rows
         if (!rowBytes) return rowBytes;
 
-        // Apply separate de-scrambling for the footer since it's a mix of XOR and plaintext
-        if (rowNumber === SPORTSCREEN_FOOTER_ROW) return togglesCode ? toggledFooterCode(rowBytes) : rowBytes;
+        // Apply separate de-scrambling for the footer since it's usually a mix of XOR and plaintext
+        if (rowNumber === SPORTSCREEN_FOOTER_ROW) {
+            if (!togglesCode) return rowBytes;
+            return wholeFooter ? rowBytes.map((byteValue, column) => byteValue ^ sportScreenKeyFor(column, scheme)) : toggledFooterCode(rowBytes);
+        }
 
         // XOR relevant rows and return them
         return togglesBody && rowNumber >= SPORTSCREEN_FIRST_ROW && rowNumber <= SPORTSCREEN_LAST_ROW
-            ? rowBytes.map((byteValue, column) => byteValue ^ sportScreenKeyFor(column))
+            ? rowBytes.map((byteValue, column) => byteValue ^ sportScreenKeyFor(column, scheme))
             : rowBytes;
     });
 }

@@ -795,6 +795,41 @@
                         (weight.get(value) === weight.get(winner) && newestOf(value) > newestOf(winner)))))) continue;
                 winner = value;
             }
+            // JS-only: a vouched reading beats the rest of its column only while the vouched copies agree on it (CBS
+            // 1990-03-23, where the suffix check passed packets with the same misreads in them again and again):
+            //  - where another reading is vouched for too and the vouched copies split less than three to one, the
+            //    reading most copies hold in all wins ("LITHUANIA" came out "LI$HUANIA", 7 vouched copies against 3
+            //    vouched and 38 more reading "T"; "Stoc+ Index", 13 vouched for "+" against 7 vouched and 28 more
+            //    reading "k"), when it is held by eight copies at least and twice as many (CBS 1984-10-02: the rule
+            //    under News Update, 0x52 held by 19, all vouched, against 0x4A held by 30, 10 vouched, stays red, and
+            //    "with" stays "with"; KLFY 1992-05-01's S&P list: "LNC" held by 28, all vouched, stays "LNC");
+            //  - a reading vouched for by no copy (or few) wins when it is held by sixteen copies at least and eight
+            //    times as many as the vouched one in all (the index: a line feed held by 36 copies lost to 0x94 held by
+            //    2 vouched ones, and the "Stock Index" row was drawn over the "Finance" row; 02002: 0x4C held by 40
+            //    copies lost to 0x8C, a clear screen, held by 5 vouched ones and the Industrials chart lost its frame);
+            //  - where the vouched reading has bits 7 and 6 as 10, the reading with them 01 wins when held by eight
+            //    copies at least and more in all: the misread 1985-06-29 makes too (02002: "O" held by 35 lost to SI
+            //    held by 10 vouched ones, and the text "For the 5 business days" was never drawn; 02001: "]" held by 19
+            //    lost to 0x9D held by 17, 16 vouched, and the NYSE Volumes title was drawn twice, the second askew)
+            if (tierOf(winner) === 2) {
+                let vouchedSecond = 0;
+                for (const [value, vouched] of vouchedWeight) if (value !== winner) vouchedSecond = Math.max(vouchedSecond, vouched);
+                if (vouchedSecond && vouchedWeight.get(winner) < 3 * vouchedSecond) {
+                    // (a reading with bits 7 and 6 as 01 is backed by the copies that hold it as 10, below)
+                    const backed = (value) => weight.get(value) +
+                        ((value & 0xC0) === 0x40 ? weight.get(value ^ 0xC0) || 0 : 0);
+                    for (const [value, held] of weight) {
+                        if (ODD_PARITY[value] && held >= 8 * 255 && backed(value) >= 2 * backed(winner)) winner = value;
+                    }
+                } else {
+                    const swapped = (winner & 0xC0) === 0x80 ? winner ^ 0xC0 : null;
+                    for (const [value, held] of weight) {
+                        if (value === winner || !ODD_PARITY[value]) continue;
+                        if ((held >= 16 * 255 && held >= 8 * weight.get(winner)) ||
+                            (value === swapped && held >= 8 * 255 && held > weight.get(winner))) { winner = value; break; }
+                    }
+                }
+            }
             // JS-only: a reading that fails parity is one bit from what was sent, so it backs a passing reading one
             // bit away from it. Between two passing readings of one tier, the one such failed reads back (and the
             // other doesn't) wins when they outnumber the margin it lost by, outside columns 2 and 3 (CBS 1984-02-27 page 047: a line feed
@@ -1218,6 +1253,39 @@
         if (byte === 0x4E || byte === 0x4F) return byte ^ 0xC0;
         return null;
     };
+    // JS-only: where a good share of the copies received the swapped reading itself, a smaller gain is enough: any
+    // byte read with bits 7 and 6 as 10, a C0 control among them, is tried as its 01 reading, and kept when it takes a
+    // problem away and adds no severe one (KOIN 1990-03-30's UPI News Briefs: the rule under the story is a LINE
+    // whose operand 0x5B, "[", 29 of 49 copies received as 0x9B, ESC, all passing their checks; the line broke off
+    // and was drawn from the corner of the screen across the page)
+    const HELD_SWAP_MIN_COPIES = 4, HELD_SWAP_MIN_SHARE = 0.25, HELD_SWAP_LOOKBACK = 3, HELD_SWAP_TRIALS = 24;
+    const repairByHeldSwap = (data, heldBy) => {
+        if (!heldBy) return data;
+        let best = data, [bestSevere, bestProblems, , problemsAt] = grammarProblems(data);
+        let trials = 0;
+        const tried = new Set();
+        for (let k = 0; k < problemsAt.length && k < 32 && bestProblems > 0 && trials < HELD_SWAP_TRIALS; k++) {
+            const problemAt = problemsAt[k];
+            for (let at = Math.max(0, problemAt - HELD_SWAP_LOOKBACK); at <= problemAt && at < best.length; at++) {
+                const byte = best[at];
+                if (tried.has(at) || (byte & 0xC0) !== 0x80) continue;
+                tried.add(at);
+                const swapped = byte ^ 0xC0;
+                const [held, received] = heldBy(at, swapped);
+                if (held < HELD_SWAP_MIN_COPIES || held < HELD_SWAP_MIN_SHARE * received) continue;
+                if (++trials > HELD_SWAP_TRIALS) break;
+                const trial = [...best];
+                trial[at] = swapped;
+                const [severe, problems, , at2] = grammarProblems(trial);
+                if (severe <= bestSevere && problems < bestProblems) {
+                    best = trial; bestSevere = severe; bestProblems = problems; problemsAt = at2; k = -1;
+                    break;
+                }
+            }
+        }
+        return best;
+    };
+
     const repairByHighBitSwap = (data, ruledOut = null) => {
         let best = data, [bestSevere, bestProblems, , problemsAt] = grammarProblems(data);
         let trials = 0;
@@ -1486,6 +1554,148 @@
             if (data !== record.data) { record.data = data; record.settled_by_stretches = (record.settled_by_stretches || 0) + 1; }
         }
         return changed;
+    };
+
+    /**
+     * JS-only: where a page's copies split nearly evenly between two readings of a byte of drawing code, another
+     * version of the same page settles it, when it holds the stretch around the byte with one reading and not the other
+     * (WKYC 1983-11-22's Horoscope: five copies read the drop capital V's position "$DTH", four "$BTH", as the "L" and
+     * "S" beside it and the page's next version have it; the "D" won, and the V was drawn at the foot of the page).
+     */
+    const SIBLING_CLOSE_RATIO = 1.5;
+    const settleCloseBySiblings = (records, readingsOf) => {
+        const keyAt = (data, from) => String.fromCharCode(...data.slice(from, from + STRETCH_BYTES).map((byte) => byte & 0x7F));
+        const byAddress = new Map();
+        for (const record of records) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const key = `${record.channel}/${record.address}`;
+            if (!byAddress.has(key)) byAddress.set(key, []);
+            byAddress.get(key).push(record);
+        }
+        for (const [record, alternatives] of readingsOf) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const siblings = (byAddress.get(`${record.channel}/${record.address}`) || []).filter((other) => other !== record);
+            if (!siblings.length) continue;
+            const siblingKeys = new Set();
+            for (const other of siblings) for (let i = 0; i + STRETCH_BYTES <= other.data.length; i++) siblingKeys.add(keyAt(other.data, i));
+            const held = (data, position) => {
+                for (let from = Math.max(0, position - STRETCH_BYTES + 1); from <= position && from + STRETCH_BYTES <= data.length; from++) {
+                    if (siblingKeys.has(keyAt(data, from))) return true;
+                }
+                return false;
+            };
+            const roles = readRoles(record.data);
+            let data = record.data;
+            for (const [position, readings] of alternatives) {
+                if (position >= data.length || roles[position] === ROLE_TEXT || (data[position] & 0x7F) < 0x20) continue;
+                const passing = readings.filter(([value]) => ODD_PARITY[value & 0xFF] && (value & 0x7F) >= 0x20).sort((a, b) => b[1] - a[1]);
+                if (passing.length < 2 || passing[0][1] > SIBLING_CLOSE_RATIO * passing[1][1]) continue;
+                if (held(data, position)) continue;
+                const backed = passing.filter(([value]) => {
+                    if (value === data[position]) return false;
+                    const trial = data.slice(Math.max(0, position - STRETCH_BYTES), position + STRETCH_BYTES);
+                    trial[position - Math.max(0, position - STRETCH_BYTES)] = value;
+                    return held(trial, position - Math.max(0, position - STRETCH_BYTES));
+                });
+                if (backed.length !== 1) continue;
+                if (data === record.data) data = [...record.data];
+                data[position] = backed[0][0];
+            }
+            if (data !== record.data) { record.data = data; record.settled_by_siblings = (record.settled_by_siblings || 0) + 1; }
+        }
+    };
+
+    /**
+     * JS-only: a page caught in a copy or two, sent again under a new version number with the same drawing (the same
+     * length and the same bytes nearly throughout) as a version caught many times, is put right from that version:
+     * its lost packets are filled, a byte it misread is taken from the other where the bytes around it agree, and a
+     * stretch put in the wrong place (its bytes are found elsewhere in the other) is replaced (WKYC 1983-11-22's
+     * Horoscope, version 7 in two copies against version 0 in fourteen: "SAGITTARIUS, CAPRICORN" was drawn in the
+     * middle of Scorpio, "VIRGO" at the foot of the page, and "seventeenth" read "sdvmNtmenth").
+     */
+    const SIBLING_MAX_COPIES = 2, SIBLING_COPY_FACTOR = 4, SIBLING_MIN_AGREEMENT = 0.8, SIBLING_CONTEXT = 6, SIBLING_MISPLACED_MIN = 12;
+    const repairFromSiblings = (records) => {
+        const byAddress = new Map();
+        for (const record of records) {
+            if (!record.data || !record.present || !isPresentation(record.type) || record.identity_lost) continue;
+            const key = `${record.channel}/${record.address}`;
+            if (!byAddress.has(key)) byAddress.set(key, []);
+            byAddress.get(key).push(record);
+        }
+        const same = (a, b) => (a & 0x7F) === (b & 0x7F);
+        for (const group of byAddress.values()) {
+            for (const record of group) {
+                const copies = record.copies_voted || record.seen || 0;
+                if (copies > SIBLING_MAX_COPIES) continue;
+                const { data, present } = record;
+                let sibling = null, best = 0;
+                for (const other of group) {
+                    if (other === record || other.data.length !== data.length) continue;
+                    if ((other.copies_voted || other.seen || 0) < SIBLING_COPY_FACTOR * Math.max(1, copies)) continue;
+                    let shared = 0, agreeing = 0;
+                    for (let i = 0; i < data.length; i++) {
+                        if (!present[i] || !other.present[i]) continue;
+                        shared++;
+                        if (same(data[i], other.data[i])) agreeing++;
+                    }
+                    const agreement = shared ? agreeing / shared : 0;
+                    if (shared >= data.length / 2 && agreement >= SIBLING_MIN_AGREEMENT && agreement > best) { best = agreement; sibling = other; }
+                }
+                if (!sibling) continue;
+                const theirs = sibling.data, text = String.fromCharCode(...theirs.map((byte) => byte & 0x7F));
+                const fixed = [...data], fixedPresent = [...present];
+                // (a misread byte sits among others misread now and then: three more within reach are let pass)
+                const agreesAround = (i) => {
+                    let differing = 0;
+                    for (let k = Math.max(0, i - SIBLING_CONTEXT); k <= Math.min(data.length - 1, i + SIBLING_CONTEXT); k++) {
+                        if (k === i || !present[k] || !sibling.present[k]) continue;
+                        if (!same(data[k], theirs[k])) differing++;
+                    }
+                    return differing <= 3;
+                };
+                // Whether a run stands elsewhere in the other version, misreads and all (seven bytes in ten)
+                const standsElsewhere = (from, to) => {
+                    const length = to - from;
+                    for (let at = 0; at + length <= theirs.length; at++) {
+                        if (at === from) continue;
+                        let agreeing = 0;
+                        for (let k = 0; k < length; k++) if (same(data[from + k], theirs[at + k])) agreeing++;
+                        if (agreeing * 10 >= length * 7) return true;
+                    }
+                    return false;
+                };
+                let changed = 0;
+                for (let i = 0; i < data.length;) {
+                    if (!sibling.present[i]) { i++; continue; }
+                    if (!present[i]) { fixed[i] = theirs[i]; fixedPresent[i] = 1; changed++; i++; continue; }
+                    if (same(data[i], theirs[i])) { i++; continue; }
+                    // A run of disagreement (through up to three bytes that agree by chance): misplaced when a part
+                    // of it stands elsewhere in the other version
+                    let end = i + 1, last = i;
+                    while (end < data.length && end - last <= 4 && present[end] && sibling.present[end]) {
+                        if (!same(data[end], theirs[end])) last = end;
+                        end++;
+                    }
+                    end = last + 1;
+                    let misplaced = false;
+                    if (end - i >= SIBLING_MISPLACED_MIN) {
+                        for (let from = i; from + SIBLING_MISPLACED_MIN <= end && !misplaced; from++) {
+                            const window = String.fromCharCode(...data.slice(from, from + SIBLING_MISPLACED_MIN).map((byte) => byte & 0x7F));
+                            misplaced = text.includes(window) || standsElsewhere(from, from + SIBLING_MISPLACED_MIN);
+                        }
+                    }
+                    if (misplaced) {
+                        for (let k = i; k < end; k++) if (!same(data[k], theirs[k])) { fixed[k] = theirs[k]; changed++; }
+                    } else {
+                        for (let k = i; k < end; k++) {
+                            if (!same(data[k], theirs[k]) && agreesAround(k)) { fixed[k] = theirs[k]; changed++; }
+                        }
+                    }
+                    i = end;
+                }
+                if (changed) { record.data = fixed; record.present = fixedPresent; record.repaired_from_sibling = changed; }
+            }
+        }
     };
 
     const settleWordsByVocabulary = (records, readingsOf) => {
@@ -2685,6 +2895,98 @@
                 }
             }
             for (const list of partners.values()) list.sort((p, q) => q[1] - p[1]);
+            // JS-only: in a record received once or twice, a stretch no copy vouched for (it passed parity but not
+            // its packet's check) is let go as lost where the drawing code reads better without it: a packet of
+            // another page can be taken into a group where one of its own was lost (KLFY 1985-03-15's Wherehouse Home
+            // Computing ad, one copy: half a packet of another page's line commands among the SYSTEMS squares drew a
+            // line from the top of the screen to the bottom; decode-orc puts it after a hole, where it draws nothing)
+            const STRAY_MIN_BYTES = 20, STRAY_MAX_SEEN = 2, STRAY_FIRST_BYTE = 64;
+            const dropStrayPackets = (record) => {
+                const present = record.present;
+                if (!present || !present.length || (record.seen || 0) > STRAY_MAX_SEEN || !isPresentation(record.type)) return;
+                // Only where it is the one such stretch: a record with several is a poor reception throughout, and
+                // which of them is another page's is no longer to be told from how the code reads
+                let stretches = 0;
+                for (let at = 0; at < present.length; at++) if (present[at] === 1 && (at === 0 || present[at - 1] !== 1)) stretches++;
+                if (stretches !== 1) return;
+                let [bestSevere, bestProblems] = grammarProblems(record.data);
+                if (!bestProblems) return;
+                for (let at = 0; at < present.length; at++) {
+                    if (present[at] !== 1) continue;
+                    let end = at;
+                    while (end < present.length && present[end] === 1) end++;
+                    // (never the record's first packets, which set the page up: a stretch there that reads badly is
+                    // still the page's colours and background, where letting it go leaves the page blank behind)
+                    if (end - at >= STRAY_MIN_BYTES && at >= STRAY_FIRST_BYTE) {
+                        const trial = [...record.data];
+                        for (let k = at; k < end; k++) trial[k] = 0;
+                        const [severe, problems] = grammarProblems(trial);
+                        if (severe <= bestSevere && problems < bestProblems) {
+                            record.data = trial;
+                            record.present = [...present];
+                            for (let k = at; k < end; k++) record.present[k] = 0;
+                            bestSevere = severe; bestProblems = problems;
+                        }
+                    }
+                    at = end;
+                }
+            };
+            // JS-only: a record received only a few times is put right from its twin, a record received many more
+            // times that holds the same drawing: where a grammar problem lies in a stretch of at most TWIN_MAX_SPAN
+            // bytes that both hold the same TWIN_CONTEXT bytes on either side of, the twin's bytes are taken, when
+            // that takes problems away and adds no severe one (WCCO 1985-02-20 sends its pages again under 000500000,
+            // each version twice: one copy of the Dow Jones page had "$J^Y", a POINT SET, as "TE\x1EZ", and its
+            // "Dow Jones" shadow was drawn at the corner of the screen; one of the Stock Report read the text size's
+            // "d" as "$", and the shadow of its title was drawn small along the bottom)
+            const TWIN_CONTEXT = 12, TWIN_MAX_SPAN = 8, TWIN_MIN_SEEN = 8, TWIN_SEEN_FACTOR = 4, TWIN_MAX_FIXES = 4;
+            let twinRuns = null;
+            const twinRunAt = (data, from) => String.fromCharCode(...data.slice(from, from + TWIN_CONTEXT).map((byte) => byte & 0x7F));
+            const repairByTwin = (record, index) => {
+                let best = record.data;
+                let [bestSevere, bestProblems, , problemsAt] = grammarProblems(best);
+                if (!bestProblems) return best;
+                if (!twinRuns) {
+                    twinRuns = new Map();
+                    built.forEach((other, otherIndex) => {
+                        if (!other.data || !isPresentation(other.type) || (other.seen || 0) < TWIN_MIN_SEEN) return;
+                        for (let i = 0; i + TWIN_CONTEXT <= other.data.length; i++) {
+                            const run = twinRunAt(other.data, i);
+                            if (!twinRuns.has(run)) twinRuns.set(run, [otherIndex, i]);
+                        }
+                    });
+                }
+                const tried = new Set();
+                for (let fixes = 0; fixes < TWIN_MAX_FIXES && bestProblems > 0; fixes++) {
+                    let improved = false;
+                    for (const problemAt of problemsAt.slice(0, 8)) {
+                        for (let start = Math.max(TWIN_CONTEXT, problemAt - TWIN_MAX_SPAN + 1); start <= problemAt && !improved; start++) {
+                            if (tried.has(start)) continue;
+                            tried.add(start);
+                            const found = twinRuns.get(twinRunAt(best, start - TWIN_CONTEXT));
+                            if (!found) continue;
+                            const [twinIndex, twinFrom] = found;
+                            const twin = built[twinIndex];
+                            if (twinIndex === index || (twin.seen || 0) < TWIN_SEEN_FACTOR * Math.max(1, record.seen || 1)) continue;
+                            const offset = twinFrom + TWIN_CONTEXT - start;
+                            for (let span = 1; span <= TWIN_MAX_SPAN; span++) {
+                                const end = start + span;
+                                if (end <= problemAt || end + TWIN_CONTEXT > best.length || end + offset + TWIN_CONTEXT > twin.data.length) continue;
+                                if (twinRunAt(best, end) !== twinRunAt(twin.data, end + offset)) continue;
+                                const trial = [...best];
+                                for (let k = start; k < end; k++) trial[k] = twin.data[k + offset];
+                                const [severe, problems, , at2] = grammarProblems(trial);
+                                if (severe <= bestSevere && problems < bestProblems) {
+                                    best = trial; bestSevere = severe; bestProblems = problems; problemsAt = at2; improved = true;
+                                }
+                                break;
+                            }
+                        }
+                        if (improved) break;
+                    }
+                    if (!improved) break;
+                }
+                return best;
+            };
             // Every run of SWAP_EVIDENCE bytes the recording's pages hold, to confirm a command put right
             const runs = new Map();
             const runAt = (data, from) => String.fromCharCode(...data.slice(from, from + SWAP_EVIDENCE).map((byte) => byte & 0x7F));
@@ -2720,8 +3022,22 @@
                     }
                     return received >= SHIFT_SWAP_VETO_COPIES;
                 };
-                if (!record.copies_voted) { record.data = repairByHighBitSwap(repairBySwappedBits(record.data, seenElsewhere, true), ruledOut); return; }
-                record.data = repairByHighBitSwap(repairBySwappedBits(repairBySelfTemplate(record.data), seenElsewhere), ruledOut);
+                // How many copies received `value` at `at`, and how many received the byte at all
+                const heldBy = !kept.length ? null : (at, value) => {
+                    let held = 0, received = 0;
+                    for (const list of kept) {
+                        for (const [copyData, copyPresent] of list) {
+                            if (copyPresent && !copyPresent[at]) continue;
+                            received++;
+                            if (copyData[at] === value) held++;
+                        }
+                    }
+                    return [held, received];
+                };
+                if (!record.copies_voted) record.data = repairByHeldSwap(repairByHighBitSwap(repairBySwappedBits(record.data, seenElsewhere, true), ruledOut), heldBy);
+                else record.data = repairByHeldSwap(repairByHighBitSwap(repairBySwappedBits(repairBySelfTemplate(record.data), seenElsewhere), ruledOut), heldBy);
+                record.data = repairByTwin(record, index);
+                dropStrayPackets(record);
             });
             if (partners.size) {
                 for (const record of built) {
@@ -2732,6 +3048,8 @@
             }
             settleWordsByVocabulary(built, readingsOf);
             settleCodeByStretches(built, readingsOf, partners);
+            settleCloseBySiblings(built, readingsOf);
+            repairFromSiblings(built);
             settleSystematicMisreads(built);
             for (const record of built) if (record.data && isPresentation(record.type)) record.data = repairColorSelects(record.data);
             return built;
@@ -3527,6 +3845,7 @@
             this.rotation = 0; this.path = 0; this.ics = 0; this.irs = 0; this.move = 0;
             this.field = FIELD_NORMAL; this.reverse = false; this.underlined = false;
             this.scroll = false;      // SCROLL ON (§6.2.7.13) / OFF (§6.2.7.14)
+            this.wordWrap = false;    // WORD WRAP ON (§6.2.7.11) / OFF (§6.2.7.12)
         }
     }
 
@@ -3873,6 +4192,8 @@
             this.field_origin = [0.0, 0.0];
             this.field_size = [1.0, 1.0];
             this.cellAddressed = false;
+            this.word = { open: false };
+            this.lineWrapped = false;
             this.cursor = this.home();
             this.dp = [0.0, 0.0];                     // drawing point
             this.blink = new Array(16).fill(null);
@@ -3955,6 +4276,9 @@
             // Transparent controls are stripped. A record passed without parity (no byte with b8 set) has nothing to test.
             const carriesParity = Array.prototype.some.call(recordBytes, (byte) => (byte & 0x80) !== 0);
             const kept = [], parityFailed = [];
+            // Where a lost stretch lay (its bytes left 0x00, which fails odd parity: no byte that arrived reads so),
+            // as the position in the kept bytes the stretch came before
+            this.holeAt = new Set();
             // With traceRoles set, how each byte of the record was read is kept in this.roles (see readRoles())
             // The kept bytes' positions in the record, so a problem found by the grammar check is placed in the record
             // itself (positions there skip the stripped bytes, the NULs of a lost packet among them)
@@ -3964,6 +4288,7 @@
             for (let i = 0; i < recordBytes.length; i++) {
                 const raw = recordBytes[i], byte = raw & 0x7F, failed = carriesParity && !ODD_PARITY[raw & 0xFF];
                 if (byte < 0x20 && (TRANSPARENT_C0.has(byte) || (failed && (byte === 0x0C || byte === CAN)))) {
+                    if (raw === 0x00 && carriesParity) this.holeAt.add(kept.length);
                     if (roles) roles[i] = ROLE_TRANSPARENT;
                     continue;
                 }
@@ -4007,6 +4332,10 @@
                 const code = FIRST_LINKED_MACRO + key, macro = this.macros.get(code);
                 if (this.macrosDefined.has(code) && !this.macrosInvoked.has(code) && macro && !macro[1]) this.linkedKeys |= 1 << key;
             }
+            // The transmit macros (DEFT, §6.2.8.3) this record defined: kept by the terminal, not drawn, for a key of
+            // the viewer to call up. CBS's 1983 ExtraVision put a quiz's answers in one named "R" and wrote "For
+            // answer, press REVEAL" (WBBM 1983-03-15, page 91)
+            this.transmitKeys = [...this.macrosDefined].filter((code) => this.macros.get(code)?.[1]).sort((a, b) => a - b);
             const finalMap = this.color.map;
             for (const prim of this.prims) {
                 if (prim.caddr >= 0) prim.color = finalMap[pythonMod(prim.caddr, 16)];
@@ -4115,6 +4444,9 @@
 
         execC0(byte) {
             if (TRANSPARENT_C0.has(byte)) return;
+            // §6.2.7.11: a word is ended by "any C-set character defined at the presentation layer except SO, SI,
+            // SS2 and SS3", which takes in ESC and with it every C1 control
+            if (byte !== 0x0E && byte !== 0x0F && byte !== 0x19 && byte !== 0x1D) this.word.open = false;
             if (this.paceTable) this.pace(paceC0(this.paceTable, byte));
             const frame = this.frame;
             if (byte === ESC) {
@@ -4264,6 +4596,8 @@
                     this.c1Blink = [...BLINK_C1, this.clock];
                     break;
                 case 0x5E: this.c1Blink = null; break;                          // BLINK STOP
+                case 0x55: this.text.wordWrap = true; break;                    // WORD WRAP ON
+                case 0x56: this.text.wordWrap = false; break;                   // WORD WRAP OFF
                 case 0x57: this.text.scroll = true; break;                      // SCROLL ON
                 case 0x58: this.text.scroll = false; break;                     // SCROLL OFF
                 case 0x59: this.text.underlined = true; break;
@@ -4276,6 +4610,7 @@
             const set = this.g[this.invoked];
             if (this.single) { this.invoked = this.locked; this.single = false; }
             if (set === SET_PDI) {
+                this.word.open = false;                         // a PDI ends a word (§6.2.7.11)
                 if (byte >= 0x20 && byte <= 0x3F) {
                     // An opcode failing parity is skipped; its operands follow as data with no opcode in front
                     const frame = this.frame;
@@ -4286,6 +4621,7 @@
             }
             if (set === SET_MACRO) { this.invokeMacro(byte); return; }
             if (set === SET_NULL) return;
+            if (this.text.wordWrap && !this.collecting && !this.wrapWord(byte, set)) return;
             this.last_graphic = byte;
             const character = this.make('char');
             character.char = byte;
@@ -4300,7 +4636,67 @@
             const mark = set === SET_SUPPLEMENTARY && isNonSpacingAccent(byte);
             const advance = this.proportionalAdvance(byte, set, mark, character);
             this.emit(character);
-            if (!mark) this.moveBy('fwd', advance);
+            if (this.word.open) {
+                this.word.chars.push(character);
+                if (!mark) { this.word.last = this.cursor; this.word.lastAdvance = advance; }
+            }
+            this.lineWrapped = false;
+            if (!mark) this.lineWrapped = this.moveBy('fwd', advance);
+        }
+
+        /**
+         * WORD WRAP ON (§6.2.7.11, decode-orc PR #328): text is gathered into words, between SPACEs; where a word
+         * runs past the end of its line, an automatic APR APD is executed and the part already drawn moves down to
+         * the line the wrap went to. A word of letters with an embedded special terminating character may break just
+         * after it instead, and a word that began its line is broken where the line ends. The SPACE ending a word that
+         * filled its line is dropped. Returns false where the character is not drawn (WCCO 1985-02-20's West Coast
+         * Weather turns it on before its forecast, which broke "SHO / WER" and "SECTIO / NS" without it).
+         */
+        wrapWord(byte, set) {
+            const word = this.word;
+            if (set !== SET_PRIMARY && set !== SET_SUPPLEMENTARY) { word.open = false; return true; }
+            if (byte === 0x20) {
+                const dropped = word.open && this.lineWrapped;
+                word.open = false;
+                return !dropped;
+            }
+            const letter = set === SET_SUPPLEMENTARY ? (isNonSpacingAccent(byte) || byte >= 0x60)
+                : (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A);
+            const breaker = set === SET_PRIMARY && '!"$%()[]<>{}^*+-/,.:;=?_~'.includes(String.fromCharCode(byte));
+            if (word.open && this.lineWrapped) {
+                if (word.atLineStart) word.open = false;
+                else {
+                    const breakable = word.letters && (letter || breaker) && word.breakAfter > 0;
+                    this.carryWord(breakable ? word.breakAfter : 0);
+                }
+            }
+            if (!word.open) {
+                const extent = fieldExtent(this.text), [pathX, pathY] = PATH_DIRECTIONS[this.text.path];
+                const start = againstEdge(this.cursor, this.confiningArea(extent), extent, -pathX, -pathY);
+                this.word = {
+                    open: true, chars: [], letters: true, breakAfter: 0, last: null, lastAdvance: 0,
+                    atLineStart: Math.abs(start[0] - this.cursor[0]) < 1e-9 && Math.abs(start[1] - this.cursor[1]) < 1e-9
+                };
+            }
+            if (!letter && !breaker) this.word.letters = false;
+            else if (breaker && this.word.chars.length) this.word.breakAfter = this.word.chars.length + 1;
+            return true;
+        }
+
+        /** The word's characters from `from` on moved to where the cursor now is, the start of the next line. */
+        carryWord(from) {
+            const word = this.word, carried = word.chars.slice(from);
+            if (!carried.length) return;
+            const begin = carried[0].origin, shift = [this.cursor[0] - begin[0], this.cursor[1] - begin[1]];
+            for (const character of carried) {
+                character.origin = [character.origin[0] + shift[0], character.origin[1] + shift[1]];
+                character.points = character.points.map(([x, y]) => [x + shift[0], y + shift[1]]);
+            }
+            word.chars = carried;
+            // The cursor goes on from the last of them; where that fills the new line, the word ends there
+            this.moveCursor([word.last[0] + shift[0], word.last[1] + shift[1]]);
+            this.lineWrapped = this.moveBy('fwd', word.lastAdvance);
+            if (this.lineWrapped) word.open = false;
         }
 
         /**
@@ -4347,10 +4743,18 @@
         }
 
         /** The operand bytes that follow a PDI opcode. */
-        gatherOperands() {
+        gatherOperands(opcode = 0) {
             const frame = this.frame, { bytes } = frame, operands = [];
+            this.operandsCut = false;
             while (frame.position < bytes.length) {
                 const byte = bytes[frame.position];
+                // JS-only: a lost stretch of the record (its bytes left 0x00, which no byte with odd parity is) ends
+                // the command where it began, as the record's end would: the bytes after it belong to commands whose
+                // opcodes were lost with it, and are passed over until the next opcode (KLFY 1985-03-15's Wherehouse
+                // Home Computing ad: a rectangle took the operands after a lost half packet as its size and covered
+                // the corner of the page). A polygon reads on across it, as decode-orc reads it: the vertices after
+                // a lost stretch are most often more of its outline (WCBS 1985-04-12's US Weather map kept its shape)
+                if (operands.length && this.frames.length === 1 && this.holeAt && this.holeAt.has(frame.position) && !((opcode >= 0x34 && opcode <= 0x37) || opcode === 0x3A || opcode === 0x3B)) { this.operandsCut = true; break; }
                 if (byte >= 0x40 && byte <= 0x7F) { operands.push(byte); frame.position++; continue; }
                 if (byte < 0x20 && TRANSPARENT_C0.has(byte)) { frame.position++; continue; }
                 break;
@@ -4359,11 +4763,11 @@
         }
 
         execPdi(opcode) {
-            let operandBytes = this.gatherOperands();
+            let operandBytes = this.gatherOperands(opcode);
             // The record ended inside this command: words that arrived whole are drawn, a partial last word is not,
             // and a figure only its last word closes (arc, polygon, incremental polygon) is not drawn at all
             const frame = this.frame;
-            if (this.frames.length === 1 && frame.position >= frame.bytes.length && operandBytes.length) {
+            if (this.frames.length === 1 && (frame.position >= frame.bytes.length || this.operandsCut) && operandBytes.length) {
                 if ((opcode >= 0x2C && opcode <= 0x2F) || (opcode >= 0x34 && opcode <= 0x37) || opcode === 0x3B) return;
                 if (opcode >= 0x24 && opcode <= 0x38) {
                     const wordBytes = this.fmt[1], whole = operandBytes.length - (operandBytes.length % wordBytes);
@@ -4874,9 +5278,16 @@
                 fwd: [pathX, pathY], back: [-pathX, -pathY], down: [pathY, -pathX], up: [-pathY, pathX]
             }[direction];
             let newX = this.cursor[0] + stepX * distance, newY = this.cursor[1] + stepY * distance;
-            const rightEdge = this.field_origin[0] + Math.abs(this.field_size[0]);
+            // Along the usual path too, the edge a character wraps at is the active field's only where the cursor's
+            // field lies in it, otherwise the unit screen's (as the other paths, below; decode-orc PR #328): WCCO
+            // 1985-02-20's "WEST COAST WEATHER" is written at the top of the page after a FIELD was set around the
+            // forecast box, and broke after "WEATH" onto a second row at that box's left edge
+            let rightEdge = this.field_origin[0] + Math.abs(this.field_size[0]), leftEdge = this.field_origin[0];
+            if (direction === 'fwd' && text.path === 0 && this.confiningArea(fieldExtent(text)) === UNIT_SCREEN_AREA) {
+                rightEdge = 1; leftEdge = 0;
+            }
             let wrapped = direction === 'fwd' && text.path === 0 && newX + Math.abs(text.field[0]) > rightEdge + 1e-9;
-            if (wrapped) { newX = this.field_origin[0]; newY -= rowStep; }
+            if (wrapped) { newX = leftEdge; newY -= rowStep; }
             // Along the other paths, a character that would leave the active field (where the cursor's field lies
             // in it) or the unit screen wraps the same way: back to the edge the path starts from, then one row on
             // (§5.3.2.3.6, decode-orc PR #328). KLFY 1991-06-29's "Premium Channels" footnote is sent on the upward
@@ -4915,6 +5326,7 @@
             }
             this.moveCursor([newX, newY]);
             if (wrapped) this.wrap = 1;
+            return wrapped;
         }
 
         /** The area a scroll moves: the active field where the cursor's character field lies in it, else the display. */
@@ -5018,6 +5430,17 @@
          * activated "executed in a contiguous sequence to completion", and what it leaves is where the next key starts,
          * which is how a game keeps its cursor's place between moves. A key with no macro leaves the page as it is.
          */
+        /** Call up transmit macro `code` (REVEAL) over the page as the last run left it. */
+        pressTransmit(code) {
+            const macro = this.macros.get(code);
+            const body = macro && macro[1] ? [...macro[0]] : [];
+            const linked = this.linkedKeys, transmit = this.transmitKeys;
+            const page = this.run(body, true);
+            this.linkedKeys = linked;
+            this.transmitKeys = transmit;
+            return page;
+        }
+
         pressKey(key) {
             const macro = key >= 0 && key < LINKED_KEY_COUNT ? this.macros.get(FIRST_LINKED_MACRO + key) : null;
             const body = macro && !macro[1] ? [...macro[0]] : [];
@@ -7159,8 +7582,9 @@
             interpreter.scrollText = false;
             record.text = pageText(record.page);
             record.linked_keys = record.flags.support_record ? 0 : interpreter.linkedKeys;
-            // How the page was drawn, so its keys can be played over it again (playKeys)
-            record.play_setup = record.linked_keys ? {
+            record.reveal_keys = record.flags.support_record ? [] : interpreter.transmitKeys;
+            // How the page was drawn, so its keys can be played over it again (playKeys, revealPage)
+            record.play_setup = record.linked_keys || record.reveal_keys.length ? {
                 support: needsSupport && !record.flags.support_record && supportRecords.has(record.channel)
                     ? codeOf(supportRecords.get(record.channel)) : null,
                 caption: isCaption, earlier: earlierPages.map(codeOf), code: codeOf(record)
@@ -7187,6 +7611,25 @@
         for (const key of keys) page = interpreter.pressKey(key);
         return page;
     };
+    /**
+     * The page `record` with what it keeps for the viewer's REVEAL key shown: its transmit macros (DEFT) run over the
+     * page as sent, the one named "R" alone where it has one. Returns a page for a Player, or null where it keeps none.
+     */
+    const revealPage = (record, grid = [256, 200], { font = null, pace = 'classic' } = {}) => {
+        const setup = record.play_setup, keys = record.reveal_keys || [];
+        if (!setup || !keys.length) return null;
+        const interpreter = new Interpreter(grid, { font, pace });
+        interpreter.resetDecoder();
+        if (setup.support) interpreter.run(setup.support);
+        if (setup.caption) interpreter.applyCaptionState();
+        let keepDisplay = false;
+        for (const code of setup.earlier) { interpreter.run(code, keepDisplay); keepDisplay = true; }
+        let page = interpreter.run(setup.code, keepDisplay);
+        for (const code of keys.includes(0x52) ? [0x52] : keys) page = interpreter.pressTransmit(code);
+        return page;
+    };
+    /** Whether a page keeps something for the REVEAL key. */
+    const hasReveal = (record) => !!(record.reveal_keys && record.reveal_keys.length);
     /** The digits a page answers, ascending. */
     const linkedDigits = (record) => [...Array(10).keys()].filter((key) => (record.linked_keys || 0) & (1 << key));
 
@@ -7199,7 +7642,7 @@
     const flagsText = (record) => FLAG_LABELS.filter(([flag]) => record.flags[flag]).map(([, label]) => label).join(', ');
 
     return {
-        readT33, interpret, Player, Interpreter, pageText, pageSVG, playKeys, linkedDigits,
+        readT33, interpret, Player, Interpreter, pageText, pageSVG, playKeys, linkedDigits, revealPage, hasReveal,
         decoderFonts: () => loadDecoderFonts(), recordLabel, recordName, flagsText,
         addressText, isPresentation, rgb: colorToRgb, DEFAULT_MAP, DISPLAY_H: DISPLAY_HEIGHT,
         GRIDS: { '256 × 200 (receiver)': [256, 200], '512 × 400': [512, 400], '768 × 600': [768, 600] },
