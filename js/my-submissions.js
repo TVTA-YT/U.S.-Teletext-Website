@@ -136,7 +136,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             `${page}?${params}`,
             el("img", {
                 src: "../images/teletext-icon.png",
-                class: "mw-100",
+                class: "max-w-100",
                 alt: "",
                 "aria-hidden": "true",
                 role: "presentation",
@@ -155,7 +155,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!url) return "-";
         return contextLink(
             url,
-            el("i", { className: "bi bi-file-zip-fill text-white", "aria-hidden": "true" }),
+            el("i", { className: "bi bi-file-zip-fill fg-white", "aria-hidden": "true" }),
             `Download ${recordDescription(row)} from the Internet Archive`,
             true
         );
@@ -176,7 +176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Bootstrap HTML file icon for text page links. Hidden from screen readers; the link's hidden text describes it
     function htmlIcon() {
-        return el("i", { className: "bi bi-filetype-html text-white", "aria-hidden": "true" });
+        return el("i", { className: "bi bi-filetype-html fg-white", "aria-hidden": "true" });
     }
 
     // EPG guide pages, by dataset key: which viewer page opens the listings and which R2 folder holds the JSON
@@ -202,7 +202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         return contextLink(
             `${viewer.page}?${params}`,
-            el("i", { className: "bi bi-calendar-week text-white", "aria-hidden": "true" }),
+            el("i", { className: "bi bi-calendar-week fg-white", "aria-hidden": "true" }),
             `View ${viewer.name} listings for ${recordDescription(row)}`
         );
     }
@@ -459,14 +459,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                         el("img", {
                             src: `../images/banners/light/${banner}_light.png`,
                             alt: "",
-                            className: "mw-100 light-mode-image",
+                            className: "max-w-100 light-mode-image",
                             "aria-hidden": "true",
                             role: "presentation"
                         }),
                         el("img", {
                             src: `../images/banners/dark/${banner}.png`,
                             alt: "",
-                            className: "mw-100 dark-mode-image",
+                            className: "max-w-100 dark-mode-image",
                             "aria-hidden": "true",
                             role: "presentation"
                         })
@@ -493,7 +493,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             // Each service is one column: two side by side on large screens, stacked on phones and tablets
             return el("section", {
                 "aria-labelledby": headingID,
-                className: "col-12 col-lg-6"
+                className: "col-12 lg:col-6"
             }, [
                 ...heading,
 

@@ -1,3 +1,16 @@
+// ^ Bootstrap 6 JS module
+const BOOTSTRAP_JS = "https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js";
+const bootstrap = import(BOOTSTRAP_JS);
+
+// & Enabling tooltips
+function initTooltips(root) {
+    bootstrap
+        .then(({ Tooltip }) => {
+            root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => Tooltip.getOrCreateInstanceOf(el));
+        })
+        .catch(err => console.error("Could not load Bootstrap tooltips", err));
+}
+
 // This and the Tape Value Map below are used to assist screen readers with pronunciation
 const SERVICE_SPOKEN_LABELS = {
     KET: "Kentucky Educational Television",
@@ -208,6 +221,7 @@ async function renderResults(config) {
         // Custom sort overrides month-grouping
         const grouping = (showAllRows || activeSort !== 'default') ? null : groupByField;
         renderTable(visible, columns, grouping, container, dataset);
+        initTooltips(container);
     }
 
     // Clear a page-provided #affiliate-controls container when the search isn't offered
@@ -246,9 +260,9 @@ async function renderResults(config) {
         if (showAllRows && sortOptions && sortOptions.length > 0) {
             sortControls.innerHTML = `
             <form>
-                <div class="mb-3">
+                <div class="form-field mb-6">
                 <label for="sort-select" class="form-label me-2">Sort by</label>
-                <select id="sort-select" class="form-select">
+                <select id="sort-select" class="form-control">
                     <option value="default">Default (Date Added)</option>
                     ${sortOptions.map((opt, i) => `<option value="${i}">${escapeHtml(opt.label)}</option>`).join('')}
                 </select>
@@ -536,7 +550,7 @@ function appendRow(tbody, row, columns, dataset) {
                 return renderAccessibleCell(visible, `${c.label}: No HTML file available`);
             }
             const htmlPath = nonTeletextDirectory + row.HTML_Link;
-            const visible = `<a href="${escapeHtml(htmlPath)}" class="text-white"><i class="bi bi-filetype-html"></i></a>`;
+            const visible = `<a href="${escapeHtml(htmlPath)}" class="fg-white"><i class="bi bi-filetype-html"></i></a>`;
             return renderAccessibleCell(visible, `${c.label}: HTML file available`);
         }
 
@@ -550,7 +564,7 @@ function appendRow(tbody, row, columns, dataset) {
             }
 
             const path = nonTeletextDirectory + value;
-            const visible = `<a href="${escapeHtml(path)}" class="text-white"><i class="bi bi-filetype-html"></i></a>`;
+            const visible = `<a href="${escapeHtml(path)}" class="fg-white"><i class="bi bi-filetype-html"></i></a>`;
             return renderAccessibleCell(visible, `${c.label}: HTML file available`);
         }
 
@@ -569,14 +583,14 @@ function appendRow(tbody, row, columns, dataset) {
             const jsonName = String(jsonFile).trim();
             const jsonUrl = epgDirectory + (/\.json$/i.test(jsonName) ? jsonName : `${jsonName}.json`);
             const guidePath = `${epgGuide.page}?json=${encodeURIComponent(jsonUrl)}`;
-            const visible = `<a href="${escapeHtml(guidePath)}" class="text-white fw-bold">${escapeHtml(dateValue)}</a>`;
+            const visible = `<a href="${escapeHtml(guidePath)}" class="fg-white fw-bold">${escapeHtml(dateValue)}</a>`;
             return renderAccessibleCell(visible, `${c.label}: ${dateValue}. View EPG guide`);
         }
 
         // Showing ZIP download link for all teletext services
         if (c.renderZip) {
             if (row.Download_Link) {
-                const visible = `<a href="${escapeHtml(row.Download_Link)}" class="text-white"><i class="bi bi-file-zip-fill"></i></a>`;
+                const visible = `<a href="${escapeHtml(row.Download_Link)}" class="fg-white"><i class="bi bi-file-zip-fill"></i></a>`;
                 return renderAccessibleCell(visible, `${c.label}: Download link available`);
             }
 
@@ -599,7 +613,7 @@ function appendRow(tbody, row, columns, dataset) {
             const viewerPath = isNabts
                 ? `nabts-viewer.html?service=${encodeURIComponent(dataset)}&sample=${encodeURIComponent(sampleID)}`
                 : `wst-viewer.html?service=${encodeURIComponent(dataset)}&sample=${encodeURIComponent(sampleID)}`;
-            const visible = `<a href="${escapeHtml(viewerPath)}" class="text-white"><img src="../images/teletext-icon.png" class="mw-100 w-25" /></a>`;
+            const visible = `<a href="${escapeHtml(viewerPath)}" class="fg-white"><img src="../images/teletext-icon.png" alt="" class="max-w-100 w-25" /></a>`;
             return renderAccessibleCell(visible, `${c.label}: View teletext stream`);
         }
 
@@ -610,7 +624,7 @@ function appendRow(tbody, row, columns, dataset) {
                 return renderAccessibleCell(visible, `${c.label}: No thumbnail image available.`);
             }
             const imagePath = row.Thumbnail;
-            const visible = `<img src="${escapeHtml(imagePath)}" alt="" role="presentation" class="mw-100 teletext-preview" data-bs-target="#imageModal" data-bs-caption="${escapeHtml(row.Service_Name)} - ${escapeHtml(row.Date)}">`;
+            const visible = `<img src="${escapeHtml(imagePath)}" alt="" role="presentation" class="max-w-100 teletext-preview" data-bs-target="#imageModal" data-bs-caption="${escapeHtml(row.Service_Name)} - ${escapeHtml(row.Date)}">`;
             return renderAccessibleCell(visible, `${c.label}: ${row.Service_Name} index page from ${row.Date}`, ' class="thumbnail-column"');
         }
 
@@ -667,7 +681,7 @@ function appendRow(tbody, row, columns, dataset) {
             // Only samples with an IA item have a gallery
             if (hasRealValue(row.IA_ID)) {
                 const galleryPath = `teletext-sample-image-gallery.html?stream=${encodeURIComponent(getSampleLinkId(row))}`;
-                const visible = `<a href="${escapeHtml(galleryPath)}" class="text-white fw-bold">${escapeHtml(row[c.key])}</a>`;
+                const visible = `<a href="${escapeHtml(galleryPath)}" class="fg-white fw-bold">${escapeHtml(row[c.key])}</a>`;
                 return renderAccessibleCell(visible, `${c.label}: ${row[c.key]}. View teletext images.`);
             }
             const visible = escapeHtml(row[c.key]);
@@ -685,10 +699,6 @@ function appendRow(tbody, row, columns, dataset) {
         const firstSr = tr.querySelector('td .visually-hidden');
         if (firstSr) firstSr.textContent = `Sample not yet cleaned. ${firstSr.textContent}`;
     }
-
-    tr.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-        new bootstrap.Tooltip(el);
-    });
 }
 
 // Assign specific pronunciations for specific abbreviations and service names
@@ -724,7 +734,7 @@ function renderProgramTitles(rawTitle) {
         return escapeHtml(rawTitle);
     }
 
-    const items = titles.map(t => `<li class="text-white">${escapeHtml(t)}</li>`).join('');
+    const items = titles.map(t => `<li class="fg-white">${escapeHtml(t)}</li>`).join('');
     return `<ul class="mb-0 ps-0 multiple-programs">${items}</ul>`
 }
 

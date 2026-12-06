@@ -704,7 +704,7 @@ function buildMobileGuide(data, dateString) {
     channelIds.forEach((channelId, i) => {
         const channel = channelsById.get(Number(channelId));
         const header = document.createElement("div");
-        header.classList.add("channel-header", "text-white");
+        header.classList.add("channel-header", "fg-white");
         header.textContent = getChannelDisplayName(channel, channelId)
         header.style.gridRow = "1";
         header.style.gridColumn = String(i + 2);
@@ -715,7 +715,7 @@ function buildMobileGuide(data, dateString) {
     for (let slot = 0; slot < VISIBLE_SLOTS; slot++) {
         const label = document.createElement("div");
         label.className = "time-label";
-        label.classList.add("text-white");
+        label.classList.add("fg-white");
         label.textContent = formatTime(DAY_START_MINUTES + slot * SLOT_MINUTES);
         label.style.gridRow = String(slot + 2);
         label.style.gridColumn = "1";
@@ -741,7 +741,7 @@ function buildMobileGuide(data, dateString) {
             // Fill gaps with no program information
             if (startRow > nextExpectedRow) {
                 const filler = document.createElement("div");
-                filler.classList.add("no-data", "text-white");
+                filler.classList.add("no-data", "fg-white");
                 filler.style.gridRow = `${nextExpectedRow + 1} / span ${startRow - nextExpectedRow}`;
                 filler.style.gridColumn = String(colIndex + 2);
                 filler.textContent = "NO DATA";
@@ -812,7 +812,7 @@ function renderGuideData(data, dateString) {
     if (serviceColumn) channelIds.forEach(channelId => {
         const channel = channelsById.get(Number(channelId));
         const label = document.createElement("div");
-        label.classList.add("text-white");
+        label.classList.add("fg-white");
         label.textContent = getChannelDisplayName(channel, channelId)
         serviceColumn.appendChild(label);
     });

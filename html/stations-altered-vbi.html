@@ -30,9 +30,9 @@
         <link rel="stylesheet" href="../css/navigation-bar-animation.css" />
         <link rel="stylesheet" href="../css/logo-media.css" />
         <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
             rel="stylesheet"
-            integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
             crossorigin="anonymous"
         />
         <link rel="stylesheet" href="../css/color-overrides.css" />
@@ -40,11 +40,12 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
-        <script
-            src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+        <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
+            rel="stylesheet"
+            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
             crossorigin="anonymous"
-        ></script>
+        />
         <script
             defer
             src="https://cloud.umami.is/script.js"
@@ -72,7 +73,7 @@
         </style>
     </head>
     <body>
-        <nav class="navbar navbar-expand-lg fixed-top">
+        <nav class="navbar lg:navbar-expand fixed-top">
             <div class="logo">
                 <a href="../index.html" class="navbar-brand">
                     <!-- <?xml version="1.0" encoding="UTF-8"?> -->
@@ -124,146 +125,63 @@
                 </a>
             </div>
             <button
-                class="navbar-toggler mx-4"
+                class="btn-icon navbar-toggler mx-4"
                 type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#navbarNav"
-                aria-controls="navbarNav"
-                aria-expanded="false"
+                data-bs-toggle="drawer"
+                data-bs-target="#navbarDrawer"
+                aria-controls="navbarDrawer"
                 aria-label="Toggle navigation"
             >
-                <span class="navbar-toggler-icon"></span>
+                <span class="navbar-toggler-icon" aria-hidden="true"></span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services
-                            <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services
-                            <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="about.html">About</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="about.html">About</a>
-                    </li>
-                </ul>
-            </div>
+            <dialog class="drawer drawer-end" id="navbarDrawer" aria-labelledby="navbarDrawerLabel">
+                <div class="drawer-header">
+                    <h2 class="drawer-title fs-lg" id="navbarDrawerLabel">Menu</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
+                </div>
+                <div class="drawer-body">
+                    <ul class="nav navbar-nav">
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Text Services <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <a href="services.html" class="menu-item text-menu-option">Teletext Services</a>
+                                <a href="other-text-services.html" class="menu-item text-menu-option">Other Text Services</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Other Pages <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <div class="menu-header text-center fg-secondary">Other VBI Services</div>
+                                <a href="gemstar.html" class="menu-item text-menu-option">Gemstar EPG Listings</a>
+                                <a href="starsight.html" class="menu-item text-menu-option">StarSight EPG Listings</a>
+                                <hr class="menu-divider" />
+                                <div class="menu-header text-center fg-secondary">Other Pages</div>
+                                <a href="stations-altered-vbi.html" class="menu-item text-menu-option"> Affiliates That Altered VBI </a>
+                                <a href="login.html" class="menu-item text-menu-option">Contributor Login</a>
+                                <a href="electra-keyfax-trivia.html" class="menu-item text-menu-option"> Electra/Keyfax Trivia Pages </a>
+                                <a href="wst-editor.html" class="menu-item text-menu-option">WST Teletext Editor</a>
+                                <a href="teletext-links.html" class="menu-item text-menu-option">Teletext Links</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="teletext-news.html">Teletext News</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="submissions.html">Submissions</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="about.html">About</a>
+                        </li>
+                    </ul>
+                </div>
+            </dialog>
         </nav>
         <main>
             <div class="heading-container">
@@ -272,10 +190,15 @@
                     <img
                         src="../images/banners/light/Affiliates-Altered-VBI_light.png"
                         alt=""
-                        class="mw-100 light-mode-image"
+                        class="max-w-100 light-mode-image"
                         aria-hidden="true"
                     />
-                    <img src="../images/banners/dark/Affiliates-Altered-VBI.png" alt="" class="mw-100 dark-mode-image" aria-hidden="true" />
+                    <img
+                        src="../images/banners/dark/Affiliates-Altered-VBI.png"
+                        alt=""
+                        class="max-w-100 dark-mode-image"
+                        aria-hidden="true"
+                    />
                 </h1>
             </div>
             <div class="container">
@@ -301,7 +224,7 @@
                 </p>
                 <hr aria-hidden="true" />
                 <div class="row pt-4">
-                    <div class="col-xl-6" id="partial-teletext">
+                    <div class="xl:col-6" id="partial-teletext">
                         <h2 class="text-center">Partial Teletext</h2>
                         <p class="text-center fs-4">Total: 6</p>
                         <div class="table-responsive overflow-y-auto" id="partial-teletext-table-container">
@@ -318,7 +241,7 @@
                                 <tbody>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KMTV.png" alt="KMTV" class="mw-100" id="kmtv-logo" />
+                                            <img src="../images/station-logos/KMTV.png" alt="KMTV" class="max-w-100" id="kmtv-logo" />
                                             <span class="station-name">KMTV</span>
                                         </td>
                                         <td>Omaha, NE</td>
@@ -328,7 +251,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WDAF.png" alt="WDAF" class="mw-100" id="wdaf-logo" />
+                                            <img src="../images/station-logos/WDAF.png" alt="WDAF" class="max-w-100" id="wdaf-logo" />
                                             <span class="station-name">WDAF</span>
                                         </td>
                                         <td>Kansas City, MO</td>
@@ -338,7 +261,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WHAS.png" alt="WHAS" class="mw-100" id="whas-logo" />
+                                            <img src="../images/station-logos/WHAS.png" alt="WHAS" class="max-w-100" id="whas-logo" />
                                             <span class="station-name">WHAS</span>
                                         </td>
                                         <td>Louisville, KY</td>
@@ -348,7 +271,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WJXT.png" alt="WJXT-TV" class="mw-100" id="wjxt-logo" />
+                                            <img src="../images/station-logos/WJXT.png" alt="WJXT-TV" class="max-w-100" id="wjxt-logo" />
                                             <span class="station-name">WJXT</span>
                                         </td>
                                         <td>Jacksonville, FL</td>
@@ -358,7 +281,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WRC-TV.png" alt="WRC-TV" class="mw-100" id="wrc-logo" />
+                                            <img src="../images/station-logos/WRC-TV.png" alt="WRC-TV" class="max-w-100" id="wrc-logo" />
                                             <span class="station-name">WRC-TV</span>
                                         </td>
                                         <td>Washington, D.C.</td>
@@ -368,7 +291,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WTHI.png" alt="WTHI" class="mw-100" id="wthi-logo" />
+                                            <img src="../images/station-logos/WTHI.png" alt="WTHI" class="max-w-100" id="wthi-logo" />
                                             <span class="station-name">WTHI</span>
                                         </td>
                                         <td>Terre Haute, IN</td>
@@ -380,7 +303,7 @@
                             </table>
                         </div>
                     </div>
-                    <div class="col-xl-6">
+                    <div class="xl:col-6">
                         <h2 class="text-center">Omitted Teletext</h2>
                         <p class="text-center fs-4">Total: 13</p>
                         <div class="table-responsive overflow-y-auto" id="omitted-teletext-table-container">
@@ -397,7 +320,7 @@
                                 <tbody>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KFMB.png" alt="KFMB" class="mw-100" id="kfmb-logo" />
+                                            <img src="../images/station-logos/KFMB.png" alt="KFMB" class="max-w-100" id="kfmb-logo" />
                                             <span class="station-name">KFMB</span>
                                         </td>
                                         <td>Los Angeles, CA</td>
@@ -407,7 +330,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KGAN.png" alt="KGAN" class="mw-100" id="kgan-logo" />
+                                            <img src="../images/station-logos/KGAN.png" alt="KGAN" class="max-w-100" id="kgan-logo" />
                                             <span class="station-name">KGAN</span>
                                         </td>
                                         <td>Cedar Rapids, IA</td>
@@ -417,7 +340,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KIRO.png" alt="KIRO" class="mw-100" id="kiro-logo" />
+                                            <img src="../images/station-logos/KIRO.png" alt="KIRO" class="max-w-100" id="kiro-logo" />
                                             <span class="station-name">KIRO</span>
                                         </td>
                                         <td>Seattle, WA</td>
@@ -427,7 +350,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KOLD.png" alt="KOLD" class="mw-100" id="kold-logo" />
+                                            <img src="../images/station-logos/KOLD.png" alt="KOLD" class="max-w-100" id="kold-logo" />
                                             <span class="station-name">KOLD</span>
                                         </td>
                                         <td>Tuscon, AZ</td>
@@ -437,7 +360,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KSTP.png" alt="KSTP" class="mw-100" id="kstp-logo" />
+                                            <img src="../images/station-logos/KSTP.png" alt="KSTP" class="max-w-100" id="kstp-logo" />
                                             <span class="station-name">KSTP</span>
                                         </td>
                                         <td>Phoenix, AZ</td>
@@ -447,7 +370,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KOLN.png" alt="KOLN" class="mw-100" id="koln-logo" />
+                                            <img src="../images/station-logos/KOLN.png" alt="KOLN" class="max-w-100" id="koln-logo" />
                                             <span class="station-name" style="font-size: 0.8rem">KOLN/KGIN</span>
                                         </td>
                                         <td>Lincoln &amp; Grand Island, NE</td>
@@ -457,7 +380,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WDBJ.png" alt="WDBJ" class="mw-100" id="wdbj-logo" />
+                                            <img src="../images/station-logos/WDBJ.png" alt="WDBJ" class="max-w-100" id="wdbj-logo" />
                                             <span class="station-name">WDBJ</span>
                                         </td>
                                         <td>Roanoke, VA</td>
@@ -467,7 +390,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WJBK.png" alt="WJBK" class="mw-100" id="wjbk-logo" />
+                                            <img src="../images/station-logos/WJBK.png" alt="WJBK" class="max-w-100" id="wjbk-logo" />
                                             <span class="station-name">WJBK</span>
                                         </td>
                                         <td>Detroit, MI</td>
@@ -477,7 +400,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WJW-TV.png" alt="WJW-TV" class="mw-100" id="wjw-logo" />
+                                            <img src="../images/station-logos/WJW-TV.png" alt="WJW-TV" class="max-w-100" id="wjw-logo" />
                                             <span class="station-name">WJW-TV</span>
                                         </td>
                                         <td>Cleveland, OH</td>
@@ -487,7 +410,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WKYC.png" alt="WKYC" class="mw-100" id="wkyc-logo" />
+                                            <img src="../images/station-logos/WKYC.png" alt="WKYC" class="max-w-100" id="wkyc-logo" />
                                             <span class="station-name">WKYC</span>
                                         </td>
                                         <td>Cleveland, OH</td>
@@ -497,7 +420,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WKYT.png" alt="WKYT" class="mw-100" id="wkyt-logo" />
+                                            <img src="../images/station-logos/WKYT.png" alt="WKYT" class="max-w-100" id="wkyt-logo" />
                                             <span class="station-name">WKYT</span>
                                         </td>
                                         <td>Lexington, KY</td>
@@ -507,7 +430,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WMAR.png" alt="WMAR" class="mw-100" id="wmar-logo" />
+                                            <img src="../images/station-logos/WMAR.png" alt="WMAR" class="max-w-100" id="wmar-logo" />
                                             <span class="station-name">WMAR</span>
                                         </td>
                                         <td>Baltimore, MD</td>
@@ -517,7 +440,7 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WTCN.png" alt="WTCN" class="mw-100" id="wtcn-logo" />
+                                            <img src="../images/station-logos/WTCN.png" alt="WTCN" class="max-w-100" id="wtcn-logo" />
                                             <span class="station-name">WTCN</span>
                                         </td>
                                         <td>Minneapolis, MN</td>
@@ -546,11 +469,11 @@
                 <button
                     id="themeFab"
                     type="button"
-                    class="btn btn-outline-secondary rounded-circle shadow"
+                    class="btn-outline theme-secondary rounded-circle shadow"
                     style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#themeOffcanvas"
-                    aria-controls="themeOffcanvas"
+                    data-bs-toggle="drawer"
+                    data-bs-target="#themeDrawer"
+                    aria-controls="themeDrawer"
                     title="Theme"
                 >
                     <span class="theme-icon">
@@ -559,36 +482,29 @@
                 </button>
 
                 <!-- Offcanvas panel -->
-                <div
-                    class="offcanvas offcanvas-end"
-                    tabindex="-1"
-                    id="themeOffcanvas"
-                    aria-labelledby="themeOffcanvasLabel"
-                    role="dialog"
-                    style="width: 260px"
-                >
-                    <div class="offcanvas-header">
-                        <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                    <div class="drawer-header">
+                        <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                     </div>
-                    <div class="offcanvas-body">
+                    <div class="drawer-body">
                         <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
                                 <i class="bi bi-brightness-high-fill"></i> Light
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
                                 <i class="bi bi-moon-fill"></i> Dark
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
                                 <i class="bi bi-display-fill"></i> Match system
                             </button>
                         </div>
                     </div>
-                </div>
+                </dialog>
             </div>
         </main>
         <footer class="end-footer text-center">
-            <img src="../images/NATA-Footer-Banner.png" alt="" class="mw-100" />
+            <img src="../images/NATA-Footer-Banner.png" alt="" class="max-w-100" />
             <div id="footer-site-links">
                 <table class="table" id="footer-table">
                     <tr>
@@ -602,12 +518,12 @@
                 </table>
             </div>
             <div style="padding: 20px">
-                <small class="text-white">
+                <small class="fg-white">
                     Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026 - TVTA
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     The names, logos, and trademarks of featured broadcast networks are the property of their respectful owners. Any and all
                     properties are used solely for navigational purposes to help visitors of the website select the teletext or text service
                     associated with each broadcaster and easily identify the network the teletext or text service data was sourced from.
@@ -616,7 +532,7 @@
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     <strong>
                         This site respects your privacy &mdash; no ad tracking. The only cookie is set when a contributor signs in, a cookie
                         that is used to keep them signed in.

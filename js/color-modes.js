@@ -1,75 +1,62 @@
 (() => {
     "use strict";
 
+    const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
     const getStoredTheme = () => localStorage.getItem("theme");
     const setStoredTheme = (theme) => localStorage.setItem("theme", theme);
 
-    const getPreferredTheme = () => {
-        const storedTheme = getStoredTheme();
-        if (storedTheme) return storedTheme;
-        return window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light";
-    };
+    // Stored choice, or "auto" when nothing is stored
+    const getPreferredTheme = () => getStoredTheme() || "auto";
+
+    // "auto" becomes "light" or "dark" based on the OS setting
+    const resolveTheme = (theme) =>
+        theme === "auto" ? (darkQuery.matches ? "dark" : "light") : theme;
 
     const setTheme = (theme) => {
-        if (theme === "auto") {
-            document.documentElement.setAttribute(
-                "data-bs-theme",
-                window.matchMedia("(prefers-color-scheme: dark)").matches
-                    ? "dark"
-                    : "light",
-            );
-        } else {
-            document.documentElement.setAttribute("data-bs-theme", theme);
-        }
+        document.documentElement.setAttribute("data-bs-theme", resolveTheme(theme));
     };
 
-    setTheme(getPreferredTheme()); // apply immediately, avoids flash on load
+    // Apply right away (script is in <head>) to avoid a flash
+    setTheme(getPreferredTheme());
 
-    window
-        .matchMedia("(prefers-color-scheme: dark)")
-        .addEventListener("change", () => {
-            const storedTheme = getStoredTheme();
-            if (storedTheme !== "light" && storedTheme !== "dark") {
-                setTheme(getPreferredTheme());
-            }
-        });
+    darkQuery.addEventListener("change", () => {
+        if (getPreferredTheme() === "auto") setTheme("auto");
+    });
 
-    const updateFabIcon = (theme) => {
-        const icon = document.querySelector("#themeFab .theme-icon");
-        if (icon)
-            icon.innerHTML =
-                theme === "auto"
-                    ? '<i class="bi bi-display-fill"></i>'
-                    : theme === "dark"
-                        ? '<i class="bi bi-moon-fill"></i>'
-                        : '<i class="bi bi-brightness-high-fill"></i>';
+    const ICONS = {
+        light: "bi-brightness-high-fill",
+        dark: "bi-moon-fill",
+        auto: "bi-display-fill",
     };
+    const LABELS = { light: "Light", dark: "Dark", auto: "Match system" };
 
-    const markActiveChoice = (theme) => {
+    const showActiveTheme = (theme) => {
+        const fab = document.getElementById("themeFab");
+        const icon = fab?.querySelector(".theme-icon");
+        if (icon) icon.innerHTML = `<i class="bi ${ICONS[theme]}" aria-hidden="true"></i>`;
+        fab?.setAttribute("aria-label", `Theme (${LABELS[theme]})`);
+
         document.querySelectorAll(".theme-choice").forEach((btn) => {
-            btn.classList.toggle("active", btn.dataset.theme === theme);
+            const isActive = btn.dataset.theme === theme;
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-pressed", String(isActive));
         });
     };
 
     window.addEventListener("DOMContentLoaded", () => {
-        const current = getPreferredTheme();
-        updateFabIcon(current);
-        markActiveChoice(current);
+        showActiveTheme(getPreferredTheme());
 
-        const offcanvasEl = document.getElementById("themeOffcanvas");
-        const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasEl);
-
-        // Content lives in the DOM the whole time, so this only needs to run once
         document.querySelectorAll(".theme-choice").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const theme = btn.dataset.theme;
                 setStoredTheme(theme);
                 setTheme(theme);
-                updateFabIcon(theme);
-                markActiveChoice(theme);
-                offcanvas.hide();
+                showActiveTheme(theme);
+
+                // Close the drawer through Bootstrap's own close button,
+                // so no Bootstrap import is needed here
+                document.querySelector('#themeDrawer [data-bs-dismiss="drawer"]')?.click();
             });
         });
     });

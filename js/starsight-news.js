@@ -53,12 +53,12 @@
 
         pane.innerHTML = `
             <div class="row g-3 pb-3">
-                <div class="col-12 col-md-4 col-lg-3">
+                <div class="col-12 md:col-4 lg:col-3">
                     <label for="newsSectionSelect" class="form-label fw-bold">Section</label>
                     <select class="form-select mb-3" id="newsSectionSelect"></select>
                     <div class="list-group news-page-list" id="newsPageList" role="listbox" aria-label="News pages"></div>
                 </div>
-                <div class="col-12 col-md-8 col-lg-9">
+                <div class="col-12 md:col-8 lg:col-9">
                     <div class="d-flex justify-content-between align-items-baseline mb-2" id="newsViewerHeader">
                         <h2 class="h3 mb-0" id="newsSectionTitle"></h2>
                         <span class="fw-bold" id="newsPageNumber"></span>

@@ -241,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         monthItems.forEach((item, index) => {
             const col = document.createElement('div');
-            col.className = 'col-lg-3 col-md-4 col-6';
+            col.className = 'lg:col-3 md:col-4 col-6';
 
             // A button, so the image can be opened with the keyboard as well as the mouse
             const button = document.createElement('button');
@@ -254,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const img = document.createElement('img');
             img.dataset.src = item.imageURL;
             img.alt = buildAltText(item);
-            img.className = 'figure-img mw-100 border border-white rounded expandable-image loading';
+            img.className = 'figure-img max-w-100 border border-white rounded expandable-image loading';
             button.appendChild(img);
             col.appendChild(button);
 
@@ -345,7 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // ^ Loading spinner
         const spinner = document.createElement('div');
-        spinner.className = 'fullscreen-spinner spinner-border text-primary';
+        spinner.className = 'fullscreen-spinner spinner-border fg-primary';
         spinner.setAttribute('role', 'status');
         spinner.hidden = true;
 

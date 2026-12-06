@@ -143,7 +143,7 @@
         // & Make a list item with the given text
         function makeItem(text) {
             const li = document.createElement("li");
-            li.classList.add("double-height", "keep-text-white")
+            li.classList.add("double-height", "keep-fg-white")
             li.textContent = text;
             return li;
         }

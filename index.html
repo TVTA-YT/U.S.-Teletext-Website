@@ -31,9 +31,9 @@
         <link rel="stylesheet" href="css/navigation-bar-animation.css" />
         <link rel="stylesheet" href="css/logo-media.css" />
         <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
             rel="stylesheet"
-            integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
             crossorigin="anonymous"
         />
         <link rel="stylesheet" href="css/color-overrides.css" />
@@ -42,8 +42,9 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
         <script
-            src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
         ></script>
         <script
@@ -163,7 +164,7 @@
         </style>
     </head>
     <body>
-        <nav class="navbar navbar-expand-lg fixed-top">
+        <nav class="navbar lg:navbar-expand fixed-top">
             <div class="logo">
                 <a href="index.html" class="navbar-brand">
                     <!-- <?xml version="1.0" encoding="UTF-8"?> -->
@@ -215,155 +216,78 @@
                 </a>
             </div>
             <button
-                class="navbar-toggler mx-4"
+                class="btn-icon navbar-toggler mx-4"
                 type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#navbarNav"
-                aria-controls="navbarNav"
-                aria-expanded="false"
+                data-bs-toggle="drawer"
+                data-bs-target="#navbarDrawer"
+                aria-controls="navbarDrawer"
                 aria-label="Toggle navigation"
             >
-                <span class="navbar-toggler-icon"></span>
+                <span class="navbar-toggler-icon" aria-hidden="true"></span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="html/services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="html/services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="html/gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="html/stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
+            <dialog class="drawer drawer-end" id="navbarDrawer" aria-labelledby="navbarDrawerLabel">
+                <div class="drawer-header">
+                    <h2 class="drawer-title fs-lg" id="navbarDrawerLabel">Menu</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
+                </div>
+                <div class="drawer-body">
+                    <ul class="nav navbar-nav">
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Text Services <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <a href="html/services.html" class="menu-item text-menu-option">Teletext Services</a>
+                                <a href="html/other-text-services.html" class="menu-item text-menu-option">Other Text Services</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Other Pages <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <div class="menu-header text-center fg-secondary">Other VBI Services</div>
+                                <a href="html/gemstar.html" class="menu-item text-menu-option">Gemstar EPG Listings</a>
+                                <a href="html/starsight.html" class="menu-item text-menu-option">StarSight EPG Listings</a>
+                                <hr class="menu-divider" />
+                                <div class="menu-header text-center fg-secondary">Other Pages</div>
+                                <a href="html/stations-altered-vbi.html" class="menu-item text-menu-option">
                                     Affiliates That Altered VBI
                                 </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
+                                <a href="html/login.html" class="menu-item text-menu-option">Contributor Login</a>
+                                <a href="html/electra-keyfax-trivia.html" class="menu-item text-menu-option">
                                     Electra/Keyfax Trivia Pages
                                 </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="html/gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="html/stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="html/teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="html/archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="html/archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="html/teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="html/teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="html/submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="html/submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="html/about.html">About</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="html/about.html">About</a>
-                    </li>
-                </ul>
-            </div>
+                                <a href="html/wst-editor.html" class="menu-item text-menu-option">WST Teletext Editor</a>
+                                <a href="html/teletext-links.html" class="menu-item text-menu-option">Teletext Links</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="html/archiving-teletext.html">Archiving Teletext</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="html/teletext-news.html">Teletext News</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="html/submissions.html">Submissions</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="html/about.html">About</a>
+                        </li>
+                    </ul>
+                </div>
+            </dialog>
         </nav>
         <main>
-            <div class="text-center fs-1" id="date-time-div" style="margin: 120px 0 25px 0">
+            <div class="text-center fs-xl" id="date-time-div" style="margin: 120px 0 25px 0">
                 <span id="current-date-time" style="font-family: &quot;Teletext50&quot;, sans-serif"> &nbsp; </span>
             </div>
             <section id="site-logo-tagline">
                 <div class="container-fluid" id="site-intro-container">
                     <h1 id="site-intro" style="padding-bottom: 10%">
                         <span class="visually-hidden">Welcome to the North American Teletext Archive</span>
-                        <img src="images/banners/light/Welcome_light.png" alt="" class="mw-100 light-mode-image" />
-                        <img src="images/banners/dark/Welcome.png" alt="" class="mw-100 dark-mode-image" />
+                        <img src="images/banners/light/Welcome_light.png" alt="" class="max-w-100 light-mode-image" />
+                        <img src="images/banners/dark/Welcome.png" alt="" class="max-w-100 dark-mode-image" />
                     </h1>
                     <div id="logo-with-tagline">
                         <figure id="nata-decode">
@@ -432,42 +356,42 @@
                             </svg>
                             <figcaption class="status" aria-hidden="true"></figcaption>
                         </figure>
-                        <p class="fs-4 pt-3 fw-bold text-center">Archiving North American teletext samples one submission at a time.</p>
+                        <p class="fs-lg pt-3 fw-bold text-center">Archiving North American teletext samples one submission at a time.</p>
                     </div>
                 </div>
             </section>
             <section id="nata-updates_nata-mission">
                 <div class="container-fluid">
                     <div class="row">
-                        <div class="col-xl-6 col-lg-6 col-md-6 col-sm-12">
+                        <div class="xl:col-6 lg:col-6 md:col-6 sm:col-12">
                             <section id="latest-updates" style="padding-top: 15%">
                                 <h2>
                                     <span class="visually-hidden">Latest Updates</span>
                                     <img
                                         src="/images/banners/light/NATA-Updates_light.png"
                                         alt=""
-                                        class="mw-100 light-mode-image"
+                                        class="max-w-100 light-mode-image"
                                         aria-hidden="true"
                                     />
                                     <img
                                         src="/images/banners/dark/NATA-Updates.png"
                                         alt=""
-                                        class="mw-100 dark-mode-image"
+                                        class="max-w-100 dark-mode-image"
                                         aria-hidden="true"
                                     />
                                 </h2>
                                 <div class="container-fluid">
-                                    <p class="fs-4 fw-bold text-center pt-2 pb-2">Watch this space for quick updates.</p>
+                                    <p class="fs-lg fw-bold text-center pt-2 pb-2">Watch this space for quick updates.</p>
                                     <div id="quick-updates" style="font-family: &quot;Teletext50&quot;, sans-serif">
                                         <div id="quick-updates-container">
-                                            <div class="p-1 text-center fs-4 text-uppercase" style="background-color: #ff0000">
+                                            <div class="p-2 text-center fs-xl text-uppercase" style="background-color: #ff0000">
                                                 <span class="keep-text-white">NATA Updates</span>
                                                 <br />
-                                                <span class="keep-text-white" id="quick-updates-last-updated"
-                                                    >Last Updated: 10/25/2026</span
-                                                >
+                                                <span class="keep-text-white" id="quick-updates-last-updated">
+                                                    Last Updated: 10/25/2026
+                                                </span>
                                             </div>
-                                            <div class="p-5">
+                                            <div class="p-12">
                                                 <div id="quick-updates-sr" class="visually-hidden" aria-live="polite"></div>
                                                 <dl id="quick-updates-list" aria-hidden="true">
                                                     <dt
@@ -496,7 +420,7 @@
                                             <div class="text-center" id="next-update-timer" aria-hidden="true">
                                                 <span class="keep-text-white" id="next-update-timer-text">&nbsp;</span>
                                             </div>
-                                            <div class="p-1 text-center fs-4 text-uppercase" style="background-color: #ff0000">
+                                            <div class="p-1 text-center fs-lg text-uppercase" style="background-color: #ff0000">
                                                 <span class="keep-text-white" id="quick-updates-counter">Update 1 / 5</span>
                                             </div>
                                         </div>
@@ -504,17 +428,17 @@
                                 </div>
                             </section>
                         </div>
-                        <div class="col-xl-6 col-lg-6 col-md-6 col-sm-12">
+                        <div class="xl:col-6 lg:col-6 md:col-6 sm:col-12">
                             <section id="nata-mission" style="padding-top: 15%">
                                 <h2>
                                     <span class="visually-hidden">The website's mission</span>
-                                    <img src="images/banners/light/NATA-Mission_light.png" alt="" class="mw-100 light-mode-image" />
-                                    <img src="images/banners/dark/NATA-Mission.png" alt="" class="mw-100 dark-mode-image" />
+                                    <img src="images/banners/light/NATA-Mission_light.png" alt="" class="max-w-100 light-mode-image" />
+                                    <img src="images/banners/dark/NATA-Mission.png" alt="" class="max-w-100 dark-mode-image" />
                                 </h2>
                                 <div class="container-fluid">
                                     <div id="site-introduction-paragraphs-column">
                                         <!-- TODO: If keeping "site-introduction" class font sizes in CSS, re-add class. 11/21/2026, 03:27 -->
-                                        <p class="mt-4 mb-4">
+                                        <p class="mt-8 mb-8">
                                             On this website is a collection of newly decoded pages from North American teletext from various
                                             services such as the CBS's
                                             <i>ExtraVision</i>, NBC's <i>NBC Teletext</i>, and <i>Keyfax</i> and <i>Electra</i>, which were
@@ -523,15 +447,15 @@
                                             (such as Kentucky Educational Television's AgText), in addition to other VBI services, such as
                                             EPG data from Gemstar and StarSight.
                                         </p>
-                                        <p class="mb-0">
+                                        <p class="mb-8">
                                             Previously, there had not been any clear, high-quality examples of these services, specifically
                                             the teletext services. This site aims to change that by acting as a repository, providing access
                                             to individual archives from these services, archives provided by those who have the capacity to
                                             decode these services.
                                         </p>
                                     </div>
-                                    <div class="p-2 mt-4 rounded-2" id="photo-collage-background">
-                                        <img src="images/photo-collage.png" alt="" class="mw-100" />
+                                    <div class="p-3 mt-4 rounded-2" id="photo-collage-background">
+                                        <img src="images/photo-collage.png" alt="" class="max-w-100" />
                                     </div>
                                 </div>
                             </section>
@@ -542,21 +466,21 @@
             <section id="new-samples" style="padding-top: 15%">
                 <h2>
                     <span class="visually-hidden">Newest samples</span>
-                    <img src="images/banners/light/New-Samples_light.png" alt="" class="mw-100 light-mode-image" />
-                    <img src="images/banners/dark/New-Samples.png" alt="" class="mw-100 dark-mode-image" />
+                    <img src="images/banners/light/New-Samples_light.png" alt="" class="max-w-100 light-mode-image" />
+                    <img src="images/banners/dark/New-Samples.png" alt="" class="max-w-100 dark-mode-image" />
                 </h2>
                 <div class="container" style="margin-bottom: 20px !important">
-                    <div class="row pt-4">
-                        <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12" id="recent-additions-column">
-                            <h3 class="text-center display-6 fw-bold">New Viewable Samples</h3>
+                    <div class="row pt-8">
+                        <div class="xl:col-6 lg:col-6 md:col-12 sm:col-12" id="recent-additions-column">
+                            <h3 class="text-center fs-3xl fw-bold">New Viewable Samples</h3>
                             <p class="text-center">
                                 Click on the sample date to view each newly uploaded (or updated) teletext stream. Scroll table to view more
                                 results.
                             </p>
                             <div id="recent-viewable-samples"></div>
                         </div>
-                        <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12" id="newest-viewable-teletext-column">
-                            <h3 class="text-center display-6 fw-bold">25 Newest Additions</h3>
+                        <div class="xl:col-6 lg:col-6 md:col-12 sm:col-12" id="newest-viewable-teletext-column">
+                            <h3 class="text-center fs-3xl fw-bold">25 Newest Additions</h3>
                             <p class="text-center">
                                 Click on the sample date to view images from each sample (teletext only). Scroll table to view more results.
                             </p>
@@ -571,7 +495,7 @@
                         <img
                             src="images/banners/dark/Samples-Wanted_1.png"
                             alt="Samples Wanted"
-                            class="mw-100"
+                            class="max-w-100"
                             id="samples-wanted-heading-image"
                             aria-hidden="true"
                         />
@@ -579,14 +503,14 @@
                 </div>
                 <div class="container" id="secondary-container">
                     <div class="row">
-                        <div class="col-xl-7 col-lg-7 col-md-6 col-sm-12 d-flex">
+                        <div class="xl:col-7 lg:col-7 md:col-6 sm:col-12 d-flex">
                             <div class="my-auto">
                                 <div class="text-center">
-                                    <img src="images/ExtraVision_1983.png" alt="1983 ExtraVision logo" class="mw-100 dark-mode-image" />
+                                    <img src="images/ExtraVision_1983.png" alt="1983 ExtraVision logo" class="max-w-100 dark-mode-image" />
                                     <img
                                         src="images/ExtraVision_1983_light.png"
                                         alt="1983 ExtraVision logo"
-                                        class="mw-100 light-mode-image"
+                                        class="max-w-100 light-mode-image"
                                     />
                                     <h2 class="fs-2 fw-bold mt-3">EARLY EXTRAVISION WANTED</h2>
                                 </div>
@@ -607,24 +531,28 @@
                                 <div class="row">
                                     <div class="col-6">
                                         <figure>
-                                            <img src="images/decoded-pages/ExtraVision_1983-03-16.png" alt="" class="mw-100" />
+                                            <img src="images/decoded-pages/ExtraVision_1983-03-16.png" alt="" class="max-w-100" />
                                             <figcaption class="text-center">Pre-national launch (Mar 16, 1983)</figcaption>
                                         </figure>
                                     </div>
                                     <div class="col-6">
                                         <figure>
-                                            <img src="images/decoded-pages/ExtraVision_1983-04-13.png" alt="" class="mw-100" />
+                                            <img src="images/decoded-pages/ExtraVision_1983-04-13.png" alt="" class="max-w-100" />
                                             <figcaption class="text-center">Shortly after launch (Apr 13, 1983)</figcaption>
                                         </figure>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-xl-5 col-lg-5 col-md-6 col-sm-12">
+                        <div class="xl:col-5 lg:col-5 md:col-6 sm:col-12">
                             <div id="wgbh-samples">
                                 <div class="text-center">
-                                    <img src="images/station-logos/WGBH-2_light.png" alt="WGBH" class="mw-100 w-25 pb-3 light-mode-image" />
-                                    <img src="images/station-logos/WGBH-2.png" alt="WGBH" class="mw-100 w-25 pb-3 dark-mode-image" />
+                                    <img
+                                        src="images/station-logos/WGBH-2_light.png"
+                                        alt="WGBH"
+                                        class="max-w-100 w-25 pb-3 light-mode-image"
+                                    />
+                                    <img src="images/station-logos/WGBH-2.png" alt="WGBH" class="max-w-100 w-25 pb-3 dark-mode-image" />
                                     <h2 class="fs-2 fw-bold">EARLY WGBH SAMPLES WANTED</h2>
                                 </div>
                                 <hr aria-hidden="true" style="border: 2px solid #152de3 !important; opacity: 1" />
@@ -638,7 +566,7 @@
                                         style="color: #3448ff"
                                         data-bs-toggle="tooltip"
                                         data-bs-html="true"
-                                        title="<img src='images/WGBH-Scoop_1985.jpg' class='img-fluid'>"
+                                        title="<img src='images/WGBH-Scoop_1985.jpg' class='max-w-100'>"
                                     >
                                         Here's
                                     </a>
@@ -652,9 +580,9 @@
                                     <img
                                         src="images/station-logos/WKRC-12_light.png"
                                         alt="WKRC"
-                                        class="mw-100 w-25 pb-3 light-mode-image"
+                                        class="max-w-100 w-25 pb-3 light-mode-image"
                                     />
-                                    <img src="images/station-logos/WKRC-12.png" alt="WKRC" class="mw-100 w-25 pb-3 dark-mode-image" />
+                                    <img src="images/station-logos/WKRC-12.png" alt="WKRC" class="max-w-100 w-25 pb-3 dark-mode-image" />
                                     <h2 class="fs-2 fw-bold">WKRC SAMPLES WANTED</h2>
                                 </div>
                                 <hr aria-hidden="true" style="border: 2px solid #152de3 !important; opacity: 1" />
@@ -674,12 +602,12 @@
                     <img
                         src="images/banners/light/Local-ExtraVision-Wanted_light.png"
                         alt="Local ExtraVision wanted"
-                        class="mw-100 light-mode-image"
+                        class="max-w-100 light-mode-image"
                     />
                     <img
                         src="images/banners/dark/Local-ExtraVision-Wanted.png"
                         alt="Local ExtraVision wanted"
-                        class="mw-100 dark-mode-image"
+                        class="max-w-100 dark-mode-image"
                     />
                     <p class="fs-5 text-center pt-1 pb-1">
                         We are currently looking for more teletext samples to add to the site! We are looking for samples from the following
@@ -694,20 +622,20 @@
                             <tbody>
                                 <tr>
                                     <td>
-                                        <img src="images/KCBS.png" alt="KCBS logo" class="mw-100 w-75 dark-mode-image" />
-                                        <img src="images/KCBS_light.png" alt="KCBS logo" class="mw-100 w-75 light-mode-image" />
+                                        <img src="images/KCBS.png" alt="KCBS logo" class="max-w-100 w-75 dark-mode-image" />
+                                        <img src="images/KCBS_light.png" alt="KCBS logo" class="max-w-100 w-75 light-mode-image" />
                                     </td>
                                     <td>
                                         <img src="images/KSL-TV.png" alt="KSL-TV logo" class="w-100 w-75 dark-mode-image" />
                                         <img src="images/KSL-TV_light.png" alt="KSL-TV logo" class="w-100 w-75 light-mode-image" />
                                     </td>
                                     <td>
-                                        <img src="images/WBTV.png" alt="WBTV logo" class="mw-100 w-75 dark-mode-image" />
-                                        <img src="images/WBTV_light.png" alt="WBTV logo" class="mw-100 w-75 light-mode-image" />
+                                        <img src="images/WBTV.png" alt="WBTV logo" class="max-w-100 w-75 dark-mode-image" />
+                                        <img src="images/WBTV_light.png" alt="WBTV logo" class="max-w-100 w-75 light-mode-image" />
                                     </td>
                                     <td>
-                                        <img src="images/WIVB.png" alt="WIVB logo" class="mw-100 w-75 dark-mode-image" />
-                                        <img src="images/WIVB_light.png" alt="WIVB logo" class="mw-100 w-75 light-mode-image" />
+                                        <img src="images/WIVB.png" alt="WIVB logo" class="max-w-100 w-75 dark-mode-image" />
+                                        <img src="images/WIVB_light.png" alt="WIVB logo" class="max-w-100 w-75 light-mode-image" />
                                     </td>
                                 </tr>
                                 <tr style="font-size: 1.5em; font-weight: bold">
@@ -746,11 +674,11 @@
             <button
                 id="themeFab"
                 type="button"
-                class="btn btn-outline-secondary rounded-circle shadow"
+                class="btn-outline theme-secondary rounded-circle shadow"
                 style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                data-bs-toggle="offcanvas"
-                data-bs-target="#themeOffcanvas"
-                aria-controls="themeOffcanvas"
+                data-bs-toggle="drawer"
+                data-bs-target="#themeDrawer"
+                aria-controls="themeDrawer"
                 title="Theme"
             >
                 <span class="theme-icon">
@@ -759,35 +687,28 @@
             </button>
 
             <!-- Offcanvas panel -->
-            <div
-                class="offcanvas offcanvas-end"
-                tabindex="-1"
-                id="themeOffcanvas"
-                aria-labelledby="themeOffcanvasLabel"
-                role="dialog"
-                style="width: 260px"
-            >
-                <div class="offcanvas-header">
-                    <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                <div class="drawer-header">
+                    <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                 </div>
-                <div class="offcanvas-body">
+                <div class="drawer-body">
                     <div class="d-grid gap-2">
-                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                        <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
                             <i class="bi bi-brightness-high-fill"></i> Light
                         </button>
-                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                        <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
                             <i class="bi bi-moon-fill"></i> Dark
                         </button>
-                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                        <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
                             <i class="bi bi-display-fill"></i> Match system
                         </button>
                     </div>
                 </div>
-            </div>
+            </dialog>
         </main>
         <footer class="end-footer text-center">
-            <img src="images/NATA-Footer-Banner.png" alt="" class="mw-100" />
+            <img src="images/NATA-Footer-Banner.png" alt="" class="max-w-100" />
             <div id="footer-site-links">
                 <table class="table" id="footer-table">
                     <tr>
@@ -801,12 +722,12 @@
                 </table>
             </div>
             <div style="padding: 20px">
-                <small class="text-white">
+                <small class="fg-white">
                     Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026 - TVTA
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     The names, logos, and trademarks of featured broadcast networks are the property of their respectful owners. Any and all
                     properties are used solely for navigational purposes to help visitors of the website select the teletext or text service
                     associated with each broadcaster and easily identify the network the teletext or text service data was sourced from.
@@ -815,7 +736,7 @@
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     <strong>
                         This site respects your privacy &mdash; no ad tracking. The only cookie is set when a contributor signs in, a cookie
                         that is used to keep them signed in.
