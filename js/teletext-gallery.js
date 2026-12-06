@@ -459,7 +459,7 @@
         img.alt = "";
         img.loading = "lazy";
         img.decoding = "async";
-        img.className = i === currentIndex ? "mw-100 border border-primary rounded-2" : "mw-100 border border-white rounded-2";
+        img.className = i === currentIndex ? "max-w-100 border border-primary rounded-2" : "max-w-100 border border-white rounded-2";
         const label = document.createElement("div");
         label.className = "small text-center mt-1 invisible";
         label.textContent = frame.displayNumber;
@@ -820,7 +820,7 @@
 
         // ^ Loading spinner
         const spinner = document.createElement("div");
-        spinner.className = "fullscreen-spinner spinner-border text-primary";
+        spinner.className = "fullscreen-spinner spinner-border fg-primary";
         spinner.setAttribute("role", "status");
         spinner.hidden = true;
 

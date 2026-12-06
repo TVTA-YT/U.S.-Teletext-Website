@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Created August 12, 2026, 20:04 -->
-<html lang="en" data-bs-theme="dark">
+<html lang="en">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -29,9 +29,9 @@
         <link rel="stylesheet" href="../css/media.css" />
         <link rel="stylesheet" href="../css/navigation-bar-animation.css" />
         <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
             rel="stylesheet"
-            integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
             crossorigin="anonymous"
         />
         <link rel="stylesheet" href="../css/color-overrides.css" />
@@ -40,8 +40,9 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
         <script
-            src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
         ></script>
         <script
@@ -50,8 +51,7 @@
             data-website-id="fca7fa5d-3d18-4e74-afe2-5b880ffc204c"
             data-domains="nateletext.com"
         ></script>
-
-        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+        <!-- <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script> -->
         <title>Submissions</title>
         <style>
             .heading-container {
@@ -81,7 +81,7 @@
         </style>
     </head>
     <body>
-        <nav class="navbar navbar-expand-lg fixed-top">
+        <nav class="navbar lg:navbar-expand fixed-top">
             <div class="logo">
                 <a href="../index.html" class="navbar-brand">
                     <!-- <?xml version="1.0" encoding="UTF-8"?> -->
@@ -133,160 +133,83 @@
                 </a>
             </div>
             <button
-                class="navbar-toggler mx-4"
+                class="btn-icon navbar-toggler mx-4"
                 type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#navbarNav"
-                aria-controls="navbarNav"
-                aria-expanded="false"
+                data-bs-toggle="drawer"
+                data-bs-target="#navbarDrawer"
+                aria-controls="navbarDrawer"
                 aria-label="Toggle navigation"
             >
-                <span class="navbar-toggler-icon"></span>
+                <span class="navbar-toggler-icon" aria-hidden="true"></span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services
-                            <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services
-                            <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="about.html">About</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="about.html">About</a>
-                    </li>
-                </ul>
-            </div>
+            <dialog class="drawer drawer-end" id="navbarDrawer" aria-labelledby="navbarDrawerLabel">
+                <div class="drawer-header">
+                    <h2 class="drawer-title fs-lg" id="navbarDrawerLabel">Menu</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
+                </div>
+                <div class="drawer-body">
+                    <ul class="nav navbar-nav">
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Text Services <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <a href="services.html" class="menu-item text-menu-option">Teletext Services</a>
+                                <a href="other-text-services.html" class="menu-item text-menu-option">Other Text Services</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Other Pages <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <div class="menu-header text-center fg-secondary">Other VBI Services</div>
+                                <a href="gemstar.html" class="menu-item text-menu-option">Gemstar EPG Listings</a>
+                                <a href="starsight.html" class="menu-item text-menu-option">StarSight EPG Listings</a>
+                                <hr class="menu-divider" />
+                                <div class="menu-header text-center fg-secondary">Other Pages</div>
+                                <a href="stations-altered-vbi.html" class="menu-item text-menu-option"> Affiliates That Altered VBI </a>
+                                <a href="login.html" class="menu-item text-menu-option">Contributor Login</a>
+                                <a href="electra-keyfax-trivia.html" class="menu-item text-menu-option"> Electra/Keyfax Trivia Pages </a>
+                                <a href="wst-editor.html" class="menu-item text-menu-option">WST Teletext Editor</a>
+                                <a href="teletext-links.html" class="menu-item text-menu-option">Teletext Links</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="teletext-news.html">Teletext News</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="submissions.html">Submissions</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="about.html">About</a>
+                        </li>
+                    </ul>
+                </div>
+            </dialog>
         </nav>
         <main>
             <div class="heading-container">
                 <h1>
                     <span class="visually-hidden">Submissions</span>
-                    <img src="../images/banners/dark/Submissions_1.png" alt="" class="mw-100" id="page-heading-image" aria-hidden="true" />
+                    <img
+                        src="../images/banners/dark/Submissions_1.png"
+                        alt=""
+                        class="img-fluid"
+                        id="page-heading-image"
+                        aria-hidden="true"
+                    />
                 </h1>
             </div>
-            <div class="container pb-3">
-                <p class="fs-5 text-center">
+            <div class="container pb-6">
+                <p class="fs-md text-center">
                     Got any decoded teletext/non-teletext services that you'd like added to the site? Use this form to let me know.
                 </p>
                 <hr aria-hidden="true" />
-                <div class="alert alert-info text-center">
+                <div class="alert theme-info text-center flex-column align-items-stretch" role="alert">
                     <div class="alert-heading">
                         <h2>
                             <i class="bi bi-exclamation-circle-fill"></i>
@@ -303,68 +226,100 @@
 
                 <form action="/api/submit" method="post" id="submissionForm" enctype="multipart/form-data">
                     <div id="sample-fields">
-                        <div class="mb-3">
-                            <label for="network" class="form-label">Select a network</label>
-                            <select name="network" id="network" class="form-select network-select" required>
-                                <option value="" disabled selected hidden>Select a network</option>
-                                <option value="ABC">ABC</option>
-                                <option value="CBS">CBS</option>
-                                <option value="Discovery">Discovery Channel</option>
-                                <option value="IPTV">Iowa Public Television</option>
-                                <option value="KET">Kentucky Educational Television</option>
-                                <option value="MTV">MTV</option>
-                                <option value="NBC">NBC</option>
-                                <option value="Nickelodeon">Nickelodeon</option>
-                                <option value="PBS">PBS</option>
-                                <option value="TBS">TBS</option>
-                                <option value="WFLD">WFLD-TV</option>
-                                <option value="WGN">WGN</option>
-                                <option value="WHA">WHA-TV (PBS Wisconsin)</option>
-                                <option value="Other">Other (please specify)</option>
-                            </select>
+                        <div class="row">
+                            <div class="mb-6 xl:col-6">
+                                <div class="form-field">
+                                    <label for="network" class="form-label">Select a network</label>
+                                    <select name="network" id="network" class="form-control network-select" required>
+                                        <option value="" disabled selected hidden>Select a network</option>
+                                        <option value="ABC">ABC</option>
+                                        <option value="CBS">CBS</option>
+                                        <option value="Discovery">Discovery Channel</option>
+                                        <option value="IPTV">Iowa Public Television</option>
+                                        <option value="KET">Kentucky Educational Television</option>
+                                        <option value="MTV">MTV</option>
+                                        <option value="NBC">NBC</option>
+                                        <option value="Nickelodeon">Nickelodeon</option>
+                                        <option value="PBS">PBS</option>
+                                        <option value="TBS">TBS</option>
+                                        <option value="WFLD">WFLD-TV</option>
+                                        <option value="WGN">WGN</option>
+                                        <option value="WHA">WHA-TV (PBS Wisconsin)</option>
+                                        <option value="Other">Other (please specify)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-6 xl:col-6">
+                                <div class="other-network-wrap d-none">
+                                    <label for="otherNetwork" class="form-label">Enter network name</label>
+                                    <input type="text" name="otherNetwork" id="otherNetwork" class="form-control other-network-input" />
+                                </div>
+                            </div>
+                            <div class="xl:col-6">
+                                <div>
+                                    <label for="affiliate" class="form-label">Enter station affiliate</label>
+                                    <input type="text" name="affiliate" id="affiliate" class="form-control affiliate-input" disabled />
+                                </div>
+                            </div>
+                            <div class="xl:col-6">
+                                <div class="form-field service-select-options-input">
+                                    <label for="service" class="form-label">Text/Teletext/VBI service</label>
+                                    <select name="service" id="service" class="form-control service-select" disabled required>
+                                        <option value="" disabled selected hidden>Select a service</option>
+                                        <option value="Acquire">Acquire (Teletext)</option>
+                                        <option value="ABCPLUS">ABC PLUS (Text)</option>
+                                        <option value="DaTaVizion">DaTaVizion (Teletext)</option>
+                                        <option value="Electra">Electra (Teletext)</option>
+                                        <option value="ExtraVision">ExtraVision (Teletext)</option>
+                                        <option value="Gemstar">Gemstar (EPG via VBI)</option>
+                                        <option value="IPTVAGIDS">Iowa Public Television AGIDS (Text)</option>
+                                        <option value="KETAGTEXT">KET AgText (Text)</option>
+                                        <option value="Keyfax">Keyfax (Teletext)</option>
+                                        <option value="NBCTeletext">NBC Teletext (Teletext)</option>
+                                        <option value="PENNTEXT">PENNTEXT (Text)</option>
+                                        <option value="SilentRadio">Silent Radio (Data via VBI)</option>
+                                        <option value="SSSTeletext">SSS Teletext (Teletext)</option>
+                                        <option value="StarSight">StarSight (EPG via VBI)</option>
+                                        <option value="Virtext">Virtext (Teletext)</option>
+                                        <option value="WaveTop">WavePhore WaveTop (IP via VBI)</option>
+                                        <option value="WisInfotext-Text">Wisconsin Infotext (Text)</option>
+                                        <option value="WisInfotext-Teletext">Wisconsin Infotext (Teletext)</option>
+                                    </select>
+                                    <div id="hint" class="form-text fg-primary service-hint">Select a service</div>
+                                </div>
+                                <div class="mb-6 other-service-wrap d-none">
+                                    <label for="otherService" class="form-label">Enter service name</label>
+                                    <input type="text" name="otherService" id="otherService" class="form-control other-service-input" />
+                                </div>
+                            </div>
                         </div>
-                        <div class="mb-3 other-network-wrap d-none">
-                            <label for="otherNetwork" class="form-label">Enter network name</label>
-                            <input type="text" name="otherNetwork" id="otherNetwork" class="form-control other-network-input" />
-                        </div>
-                        <div class="mb-3">
-                            <label for="affiliate" class="form-label">Enter station affiliate</label>
-                            <input type="text" name="affiliate" id="affiliate" class="form-control affiliate-input" disabled />
-                        </div>
-                        <div class="mb-3 service-select-options-input">
-                            <label for="service" class="form-label">Text/Teletext/VBI service</label>
-                            <select name="service" id="service" class="form-select service-select" disabled required>
-                                <option value="" disabled selected hidden>Select a service</option>
-                                <option value="Acquire">Acquire (Teletext)</option>
-                                <option value="ABCPLUS">ABC PLUS (Text)</option>
-                                <option value="DaTaVizion">DaTaVizion (Teletext)</option>
-                                <option value="Electra">Electra (Teletext)</option>
-                                <option value="ExtraVision">ExtraVision (Teletext)</option>
-                                <option value="Gemstar">Gemstar (EPG via VBI)</option>
-                                <option value="IPTVAGIDS">Iowa Public Television AGIDS (Text)</option>
-                                <option value="KETAGTEXT">KET AgText (Text)</option>
-                                <option value="Keyfax">Keyfax (Teletext)</option>
-                                <option value="NBCTeletext">NBC Teletext (Teletext)</option>
-                                <option value="PENNTEXT">PENNTEXT (Text)</option>
-                                <option value="SilentRadio">Silent Radio (Data via VBI)</option>
-                                <option value="SSSTeletext">SSS Teletext (Teletext)</option>
-                                <option value="StarSight">StarSight (EPG via VBI)</option>
-                                <option value="Virtext">Virtext (Teletext)</option>
-                                <option value="WaveTop">WavePhore WaveTop (IP via VBI)</option>
-                                <option value="WisInfotext-Text">Wisconsin Infotext (Text)</option>
-                                <option value="WisInfotext-Teletext">Wisconsin Infotext (Teletext)</option>
-                            </select>
-                            <div id="hint" class="form-text text-primary service-hint">Select a service</div>
-                        </div>
-                        <div class="mb-3 other-service-wrap d-none">
-                            <label for="otherService">Enter service name</label>
-                            <input type="text" name="otherService" id="otherService" class="form-control other-service-input" />
-                        </div>
-                        <div class="mb-3">
+
+                        <div class="mb-6 form-field">
                             <label for="date" class="form-label">Select a date</label>
-                            <input type="date" name="date" id="date" class="form-control" required />
+                            <div class="form-control form-adorn max-w-100" style="inline-size: 16rem">
+                                <input
+                                    type="text"
+                                    class="form-ghost"
+                                    id="date"
+                                    name="sample-date"
+                                    data-bs-toggle="datepicker"
+                                    data-bs-toggle-element="#dateButton"
+                                    data-bs-show-on-focus="false"
+                                    data-bs-locale="en-US"
+                                    data-bs-date-format='{"month":"2-digit","day":"2-digit","year":"numeric"}'
+                                    inputmode="numeric"
+                                    maxlength="10"
+                                    aria-describedby="dateHelp"
+                                    autocomplete="off"
+                                    placeholder="MM/DD/YYYY"
+                                />
+                                <button type="button" class="btn-icon" id="dateButton" aria-label="Select sample date">
+                                    <i class="bi bi-calendar-week" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div class="form-text" id="dateHelp">Enter MM/DD/YYYY, or use the Calendar button</div>
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-6">
                             <label for="programTitle" class="form-label">
                                 <span aria-hidden="true">Enter program title(s) <i>(enclose multiple in parenthesis)</i></span>
                                 <span class="visually-hidden">Enter program title or titles</span>
@@ -378,33 +333,37 @@
                                 required
                             />
                         </div>
-                        <div class="mb-3">
-                            <label for="tapeType" class="form-label">Select a tape format</label>
-                            <select name="tapeType" id="tapeType" class="form-select tape-select" required>
-                                <option value="" disabled selected hidden>Betamax/VHS</option>
-                                <option value="Betamax">Betamax</option>
-                                <option value="VHS">VHS</option>
-                            </select>
+                        <div class="row mb-6">
+                            <div class="xl:col-6 form-field">
+                                <label for="tapeType" class="form-label">Select a tape format</label>
+                                <select name="tapeType" id="tapeType" class="form-control tape-select" required>
+                                    <option value="" disabled selected hidden>Betamax/VHS</option>
+                                    <option value="Betamax">Betamax</option>
+                                    <option value="VHS">VHS</option>
+                                </select>
+                            </div>
+                            <div class="xl:col-6">
+                                <div class="form-field">
+                                    <label for="tapeSpeed" class="form-label">Select a tape speed</label>
+                                    <select name="tapeSpeed" id="tapeSpeed" class="form-control speed-select" required>
+                                        <option value="" disabled selected hidden>
+                                            <span aria-hidden="true" aria-label="For example, SLP" role="none">e.g. SLP</span>
+                                        </option>
+                                        <optgroup label="Betamax">
+                                            <option value="BI">B-1</option>
+                                            <option value="BII">B-2</option>
+                                            <option value="BIII">B-3</option>
+                                        </optgroup>
+                                        <optgroup label="VHS">
+                                            <option value="SP">SP</option>
+                                            <option value="LP">LP</option>
+                                            <option value="EP">EP/SLP</option>
+                                        </optgroup>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
-                        <div class="mb-3">
-                            <label for="tapeSpeed" class="form-label">Select a tape speed</label>
-                            <select name="tapeSpeed" id="tapeSpeed" class="form-control speed-select" required>
-                                <option value="" disabled selected hidden>
-                                    <span aria-hidden="true" aria-label="For example, SLP" role="none">e.g. SLP</span>
-                                </option>
-                                <optgroup label="Betamax">
-                                    <option value="BI">B-1</option>
-                                    <option value="BII">B-2</option>
-                                    <option value="BIII">B-3</option>
-                                </optgroup>
-                                <optgroup label="VHS">
-                                    <option value="SP">SP</option>
-                                    <option value="LP">LP</option>
-                                    <option value="EP">EP/SLP</option>
-                                </optgroup>
-                            </select>
-                        </div>
-                        <div class="mb-3">
+                        <div class="mb-6">
                             <label for="submissionFile" class="form-label">
                                 <span aria-hidden="true">Provide your submission</span>
                                 <span class="visually-hidden">Provide your submission</span>
@@ -423,7 +382,7 @@
                                 submitting more than this, submit in smaller batches.
                             </div>
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-6">
                             <label for="notes" class="form-label">Provide any additional information below (optional)</label>
                             <div class="input-group">
                                 <span class="input-group-text">Additional Information</span>
@@ -437,13 +396,13 @@
                         </div>
                     </div>
 
-                    <button type="button" class="btn btn-outline-primary form-control mb-4" id="add-sample-btn">Add to List</button>
+                    <button type="button" class="btn-outline theme-primary form-control mb-4" id="add-sample-btn">Add to List</button>
                     <div class="mb-4" id="samples-summary"></div>
                     <div id="hidden-fields-container"></div>
-                    <div class="mb-3">
-                        <div class="alert alert-info text-center">
+                    <div class="mb-6">
+                        <div class="alert theme-info text-center flex-column align-items-stretch mb-6">
                             <div class="alert-heading">
-                                <h3 class="fw-bold fs-1">NOTE</h3>
+                                <h3 class="fw-bold fs-xl">NOTE</h3>
                             </div>
                             <p class="mb-0">
                                 It is advised that you <em>only</em> submit samples that you have permission to submit. Samples that are
@@ -462,7 +421,7 @@
                             class="form-control"
                             aria-describedby="submissionNameHelp"
                         />
-                        <div id="submissionNameHelp" class="form-text text-primary">You can use a moniker if you'd like</div>
+                        <div id="submissionNameHelp" class="form-text fg-primary">You can use a moniker if you'd like</div>
                     </div>
                     <!-- Honeypot that is hidden from users but filled in by bots -->
                     <div aria-hidden="true" style="position: absolute; left: -10000px">
@@ -486,19 +445,19 @@
                             <div class="progress-bar" style="width: 0%">0%</div>
                         </div>
                         <div id="submit-status" class="mb-3" role="status" aria-live="polite"></div>
-                        <button type="submit" class="btn form-control submission-button">Submit Form</button>
-                        <button type="reset" class="btn btn-danger form-control my-4">Reset Fields</button>
+                        <button type="submit" class="btn btn-solid form-control submission-button">Submit Form</button>
+                        <button type="reset" class="btn btn-solid theme-danger form-control my-4">Reset Fields</button>
                     </div>
                 </form>
                 <!-- Floating theme button, bottom-right -->
                 <button
                     id="themeFab"
                     type="button"
-                    class="btn btn-outline-secondary rounded-circle shadow"
+                    class="btn-outline theme-secondary rounded-circle shadow"
                     style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#themeOffcanvas"
-                    aria-controls="themeOffcanvas"
+                    data-bs-toggle="drawer"
+                    data-bs-target="#themeDrawer"
+                    aria-controls="themeDrawer"
                     title="Theme"
                 >
                     <span class="theme-icon">
@@ -507,36 +466,29 @@
                 </button>
 
                 <!-- Offcanvas panel -->
-                <div
-                    class="offcanvas offcanvas-end"
-                    tabindex="-1"
-                    id="themeOffcanvas"
-                    aria-labelledby="themeOffcanvasLabel"
-                    role="dialog"
-                    style="width: 260px"
-                >
-                    <div class="offcanvas-header">
-                        <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                    <div class="drawer-header">
+                        <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                     </div>
-                    <div class="offcanvas-body">
+                    <div class="drawer-body">
                         <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
                                 <i class="bi bi-brightness-high-fill"></i> Light
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
                                 <i class="bi bi-moon-fill"></i> Dark
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
                                 <i class="bi bi-display-fill"></i> Match system
                             </button>
                         </div>
                     </div>
-                </div>
+                </dialog>
             </div>
         </main>
         <footer class="end-footer text-center">
-            <img src="../images/NATA-Footer-Banner.png" alt="" class="mw-100" />
+            <img src="../images/NATA-Footer-Banner.png" alt="" class="img-fluid" />
             <div id="footer-site-links">
                 <table class="table" id="footer-table">
                     <tr>
@@ -550,12 +502,12 @@
                 </table>
             </div>
             <div style="padding: 20px">
-                <small class="text-white">
+                <small class="fg-white">
                     Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026 - TVTA
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     The names, logos, and trademarks of featured broadcast networks are the property of their respectful owners. Any and all
                     properties are used solely for navigational purposes to help visitors of the website select the teletext or text service
                     associated with each broadcaster and easily identify the network the teletext or text service data was sourced from.
@@ -564,7 +516,7 @@
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     <strong>
                         This site respects your privacy &mdash; no ad tracking. The only cookie is set when a contributor signs in, a cookie
                         that is used to keep them signed in.
@@ -575,7 +527,7 @@
         <script src="../js/account.js"></script>
         <script src="../js/add-new-form.js"></script>
         <script src="../js/color-modes.js"></script>
-
+        <!-- Image banner animation -->
         <script>
             // Heading banner animation
             const pageHeadingImage = document.getElementById("page-heading-image");
@@ -610,6 +562,51 @@
                 attributes: true,
                 attributeFilter: ["data-bs-theme"],
             });
+        </script>
+        <!-- Date formatting -->
+        <script>
+            (() => {
+                const dateInput = document.getElementById("date");
+                if (!dateInput) return;
+
+                // Turn 8 digits (e.g. 12052026) into a formatted date (12/05/2026)
+                const formatDigits = (digits) => {
+                    let formatted = digits.slice(0, 2);
+
+                    if (digits.length > 2) {
+                        formatted += "/" + digits.slice(2, 4);
+                    }
+
+                    if (digits.length > 4) {
+                        formatted += "/" + digits.slice(4, 8);
+                    }
+
+                    return formatted;
+                };
+
+                // Where cursor belongs once slashes are added back
+                const caretForDigitalCount = (count) => count + (count > 2 ? 1 : 0) + (count > 4 ? 1 : 0);
+
+                dateInput.addEventListener("input", () => {
+                    const { value, selectionStart } = dateInput;
+                    const digitsBeforeCaret = value.slice(0, selectionStart).replace(/\D/g, "").length;
+                    const digits = value.replace(/\D/g, "").slice(0, 8);
+
+                    dateInput.value = formatDigits(digits);
+
+                    const caret = caretForDigitalCount(Math.min(digitsBeforeCaret, digits.length));
+                    dateInput.setSelectionRange(caret, caret);
+                });
+
+                // Backspace right after a slash deleted the digit before it
+                dateInput.addEventListener("keydown", (event) => {
+                    const { selectionStart, selectionEnd, value } = dateInput;
+
+                    if (event.key === "Backspace" && selectionStart === selectionEnd && value[selectionStart - 1] === "/") {
+                        dateInput.setSelectionRange(selectionStart - 1, selectionStart - 1);
+                    }
+                });
+            })();
         </script>
     </body>
 </html>

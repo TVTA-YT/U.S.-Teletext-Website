@@ -1,3 +1,7 @@
+// ^ Bootstrap 6 JS module
+const BOOTSTRAP_JS = "https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js";
+const bootstrap = import(BOOTSTRAP_JS);
+
 function getQueryParameters() {
     return new URLSearchParams(window.location.search);
 }
@@ -410,7 +414,7 @@ function renderSearchResults(matches, data) {
                 startMinutes,
                 durationMinutes: match.listing.durationMinutes,
                 channelId: match.listing.channel,
-            });
+            }, item);
         });
 
         container.appendChild(item);
@@ -546,7 +550,7 @@ function buildProgramRow(scheduleEntries) {
         if (clampedSpan === 1) cell.classList.add("short");
         cell.style.gridColumn = `${startCol} / span ${clampedSpan}`;
         cell.style.cursor = "pointer";
-        cell.addEventListener("click", () => showProgramModal(entry));
+        cell.addEventListener("click", () => showProgramModal(entry, cell));
         row.appendChild(cell);
 
         // Update the location where the next program is expected to be placed. Do not extend programs past 11:30pm if they run long
@@ -589,7 +593,7 @@ function buildMobileGuide(data, dateString) {
     channelIds.forEach((channelId, i) => {
         const channel = channelsById.get(Number(channelId));
         const header = document.createElement("div");
-        header.classList.add("channel-header", "text-white");
+        header.classList.add("channel-header", "fg-white");
         header.textContent = getChannelDisplayName(channel, channelId)
         header.style.gridRow = "1";
         header.style.gridColumn = String(i + 2);
@@ -600,7 +604,7 @@ function buildMobileGuide(data, dateString) {
     for (let slot = 0; slot < VISIBLE_SLOTS; slot++) {
         const label = document.createElement("div");
         label.className = "time-label";
-        label.classList.add("text-white");
+        label.classList.add("fg-white");
         label.textContent = formatTime(DAY_START_MINUTES + slot * SLOT_MINUTES);
         label.style.gridRow = `${slot * 2 + 2} / span 2`;
         label.style.gridColumn = "1";
@@ -626,7 +630,7 @@ function buildMobileGuide(data, dateString) {
             // Fill gaps with no program information
             if (startRow > nextExpectedRow) {
                 const filler = document.createElement("div");
-                filler.classList.add("no-data", "text-white");
+                filler.classList.add("no-data", "fg-white");
                 filler.style.gridRow = `${nextExpectedRow + 1} / span ${startRow - nextExpectedRow}`;
                 filler.style.gridColumn = String(colIndex + 2);
                 filler.textContent = "NO DATA";
@@ -645,7 +649,7 @@ function buildMobileGuide(data, dateString) {
             cell.style.gridRow = `${startRow + 1} / span ${clampedSpan}`;
             cell.style.gridColumn = String(colIndex + 2);
             cell.style.cursor = "pointer";
-            cell.addEventListener("click", () => showProgramModal(entry));
+            cell.addEventListener("click", () => showProgramModal(entry, cell));
             container.appendChild(cell);
 
             nextExpectedRow = startRow + clampedSpan;
@@ -694,7 +698,7 @@ function renderGuideData(data, dateString) {
     channelIds.forEach(channelId => {
         const channel = channelsById.get(Number(channelId));
         const label = document.createElement("div");
-        label.classList.add("text-white");
+        label.classList.add("fg-white");
         label.textContent = getChannelDisplayName(channel, channelId)
         serviceColumn.appendChild(label);
     });
@@ -731,7 +735,7 @@ function getRatingLabel(description) {
 }
 
 // & Bootstrap modal
-function showProgramModal(entry) {
+function showProgramModal(entry, trigger = null) {
     const description = entry.description;
 
     // Program title and description
@@ -844,8 +848,9 @@ function showProgramModal(entry) {
         }
     }
 
-    const modal = new bootstrap.Modal(document.getElementById("programModal"));
-    modal.show();
+    bootstrap.then(({ Dialog }) => {
+        Dialog.getOrCreateInstance(document.getElementById("programModal")).show(trigger);
+    });
 }
 
 // On mobile, show mobile EPG and hide desktop EPG. Vice versa for desktop

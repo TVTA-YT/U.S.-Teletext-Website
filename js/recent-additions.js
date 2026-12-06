@@ -57,7 +57,7 @@
         if (!serviceImage) return escHtml(serviceName);
 
         const serviceClass = serviceNameToClass(serviceName);
-        return `<img src="${escHtml(serviceImage)}" alt="${escHtml(serviceName)}" class="mw-100 ${escHtml(serviceClass)}-logo" loading="lazy" />`;
+        return `<img src="${escHtml(serviceImage)}" alt="${escHtml(serviceName)}" class="max-w-100 ${escHtml(serviceClass)}-logo" loading="lazy" />`;
     }
 
     // & Generic fetch-and-render for a homepage "recent" table
@@ -98,7 +98,7 @@
 
             container.innerHTML = `
             <div class="table-responsive overflow-y-auto recent-table-scroll" id="${escHtml(tableId)}">
-                <table class="table table-bordered table-custom-blue table-striped align-middle text-center text-white">
+                <table class="table table-bordered table-custom-blue table-striped align-middle text-center fg-white">
                     <caption class="visually-hidden">${escHtml(caption)}</caption>
                     <thead>
                         <tr class="align-middle">${headHtml}</tr>
@@ -130,7 +130,7 @@
                     // Link to the gallery when an IA_ID exists
                     cell: (row) =>
                         hasRealValue(row.IA_ID)
-                            ? `<a href="html/teletext-sample-image-gallery.html?stream=${encodeURIComponent(row.IA_ID)}" class="text-white fw-bold">${escHtml(row.Date)}</a>`
+                            ? `<a href="html/teletext-sample-image-gallery.html?stream=${encodeURIComponent(row.IA_ID)}" class="fg-white fw-bold">${escHtml(row.Date)}</a>`
                             : escHtml(row.Date),
                 },
                 // Show only the date part, since Date_Added may include a time
@@ -186,7 +186,7 @@
                     cell: (row) => {
                         const url = getViewerUrl(row);
                         if (!url) return escHtml(row.Date);
-                        return `<a href="${escHtml(url)}" class="text-white fw-bold">${escHtml(row.Date)}<span class="visually-hidden">, open in teletext viewer</span></a>`;
+                        return `<a href="${escHtml(url)}" class="fg-white fw-bold">${escHtml(row.Date)}<span class="visually-hidden">, open in teletext viewer</span></a>`;
                     },
                 },
                 { header: "Date Available", cell: (row) => escHtml(row.Date_Viewable) },

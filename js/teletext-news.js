@@ -39,12 +39,12 @@ async function getJson(url) {
 // & One card. Replace the markup inside with your own design; keep the outer <a href="#id" data-story-id>.
 function renderCard(s) {
     const col = document.createElement("div");
-    col.className = "col-lg-4 col-md-6 col-12";
+    col.className = "lg:col-4 md:col-6 col-12";
     col.innerHTML = `
-    ${s.preview ? `<img class="news-card-image mw-100" src="${esc(s.preview)}" alt="${esc(s.previewAlt)}" loading="lazy" />` : ""}
+    ${s.preview ? `<img class="news-card-image max-w-100" src="${esc(s.preview)}" alt="${esc(s.previewAlt)}" loading="lazy" />` : ""}
     <p class="news-card-date mb-0">${formatDate(s.date)}</p>
     <a class="news-card ${s.isNew ? "news-card-new" : ""}" href="#${esc(s.id)}" data-story-id="${esc(s.id)}">
-        <h2 class="story ${s.isNew ? "text-primary" : ""}">
+        <h2 class="story ${s.isNew ? "fg-primary" : ""}">
         ${s.isNew ? '<span class="visually-hidden">New: </span>' : ""}${esc(s.title)}
     </h2>
     </a>
@@ -122,7 +122,7 @@ async function showStory(id, sectionId) {
             </a>
             <p class="mb-0">${formatDate(s.date)}</p>
             ${s.author ? `<p class="text-body-secondary">Written by: ${esc(s.author)}</p>` : ""}
-            <h1 class="story ${s.isNew ? "text-primary" : ""}" id="story-heading" tabindex="-1">
+            <h1 class="story ${s.isNew ? "fg-primary" : ""}" id="story-heading" tabindex="-1">
                 ${s.isNew ? "NEW: " : ""}${esc(s.title)}
             </h1>
             <div class="story-body">${s.body}</div>`;

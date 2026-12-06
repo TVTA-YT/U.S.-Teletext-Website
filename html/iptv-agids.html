@@ -23,9 +23,9 @@
         <link rel="stylesheet" href="../css/media.css" />
         <link rel="stylesheet" href="../css/navigation-bar-animation.css" />
         <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
             rel="stylesheet"
-            integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
             crossorigin="anonymous"
         />
         <link rel="stylesheet" href="../css/color-overrides.css" />
@@ -34,8 +34,9 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
         <script
-            src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
         ></script>
         <script
@@ -60,7 +61,7 @@
         </style>
     </head>
     <body>
-        <nav class="navbar navbar-expand-lg fixed-top">
+        <nav class="navbar lg:navbar-expand fixed-top">
             <div class="logo">
                 <a href="../index.html" class="navbar-brand">
                     <!-- <?xml version="1.0" encoding="UTF-8"?> -->
@@ -112,180 +113,97 @@
                 </a>
             </div>
             <button
-                class="navbar-toggler mx-4"
+                class="btn-icon navbar-toggler mx-4"
                 type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#navbarNav"
-                aria-controls="navbarNav"
-                aria-expanded="false"
+                data-bs-toggle="drawer"
+                data-bs-target="#navbarDrawer"
+                aria-controls="navbarDrawer"
                 aria-label="Toggle navigation"
             >
-                <span class="navbar-toggler-icon"></span>
+                <span class="navbar-toggler-icon" aria-hidden="true"></span>
             </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services
-                            <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Text Services
-                            <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-options">
-                                <a href="services.html" class="dropdown-item text-dropdown-option">Teletext Services</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="other-text-services.html" class="dropdown-item text-dropdown-option">Other Text Services</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown desktop-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown mobile-link">
-                        <a class="nav-link" data-bs-toggle="dropdown" role="button" aria-expanded="false" href="#">
-                            Other Pages <i class="dropdown-toggle"></i>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li class="dropdown-header text-center text-muted">Other VBI Services</li>
-                            <li class="dropdown-options">
-                                <a href="gemstar.html" class="dropdown-item text-dropdown-option">Gemstar EPG Listings</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="starsight.html" class="dropdown-item text-dropdown-option">StarSight EPG Listings</a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li class="dropdown-header text-center text-muted">Other Pages</li>
-                            <li class="dropdown-options">
-                                <a href="stations-altered-vbi.html" class="dropdown-item text-dropdown-option">
-                                    Affiliates That Altered VBI
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="login.html" class="dropdown-item text-dropdown-option">Contributor Login</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="electra-keyfax-trivia.html" class="dropdown-item text-dropdown-option">
-                                    Electra/Keyfax Trivia Pages
-                                </a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="wst-editor.html" class="dropdown-item text-dropdown-option">WST Teletext Editor</a>
-                            </li>
-                            <li class="dropdown-options">
-                                <a href="teletext-links.html" class="dropdown-item text-dropdown-option">Teletext Links</a>
-                            </li>
-                        </ul>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="teletext-news.html">Teletext News</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="submissions.html">Submissions</a>
-                    </li>
-                    <li class="nav-item desktop-link">
-                        <a class="nav-link" href="about.html">About</a>
-                    </li>
-                    <li class="nav-item mobile-link">
-                        <a class="nav-link" href="about.html">About</a>
-                    </li>
-                </ul>
-            </div>
+            <dialog class="drawer drawer-end" id="navbarDrawer" aria-labelledby="navbarDrawerLabel">
+                <div class="drawer-header">
+                    <h2 class="drawer-title fs-lg" id="navbarDrawerLabel">Menu</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
+                </div>
+                <div class="drawer-body">
+                    <ul class="nav navbar-nav">
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Text Services <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <a href="services.html" class="menu-item text-menu-option">Teletext Services</a>
+                                <a href="other-text-services.html" class="menu-item text-menu-option">Other Text Services</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <button type="button" class="nav-link" data-bs-toggle="menu" aria-expanded="false">
+                                Other Pages <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="menu">
+                                <div class="menu-header text-center fg-secondary">Other VBI Services</div>
+                                <a href="gemstar.html" class="menu-item text-menu-option">Gemstar EPG Listings</a>
+                                <a href="starsight.html" class="menu-item text-menu-option">StarSight EPG Listings</a>
+                                <hr class="menu-divider" />
+                                <div class="menu-header text-center fg-secondary">Other Pages</div>
+                                <a href="stations-altered-vbi.html" class="menu-item text-menu-option"> Affiliates That Altered VBI </a>
+                                <a href="login.html" class="menu-item text-menu-option">Contributor Login</a>
+                                <a href="electra-keyfax-trivia.html" class="menu-item text-menu-option"> Electra/Keyfax Trivia Pages </a>
+                                <a href="wst-editor.html" class="menu-item text-menu-option">WST Teletext Editor</a>
+                                <a href="teletext-links.html" class="menu-item text-menu-option">Teletext Links</a>
+                            </div>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="archiving-teletext.html">Archiving Teletext</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="teletext-news.html">Teletext News</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="submissions.html">Submissions</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="about.html">About</a>
+                        </li>
+                    </ul>
+                </div>
+            </dialog>
         </nav>
         <main>
             <div class="heading-container">
                 <h1 class="page-title">
                     <span class="visually-hidden">Iowa Public Television Agricultural InfoData Service</span>
-                    <img src="../images/banners/light/IPTV-AGIDS_light.png" alt="" class="mw-100 light-mode-image" />
-                    <img src="../images/banners/dark/IPTV-AGIDS.png" alt="" class="mw-100 dark-mode-image" />
+                    <img src="../images/banners/light/IPTV-AGIDS_light.png" alt="" class="img-fluid light-mode-image" />
+                    <img src="../images/banners/dark/IPTV-AGIDS.png" alt="" class="img-fluid dark-mode-image" />
                 </h1>
             </div>
             <div class="container">
                 <p>Use the form below to view all submissions or to search for submissions by year.</p>
                 <form action="results.html" method="get">
                     <input type="hidden" name="service" value="iptvagids" />
-                    <div class="mb-3">
+                    <div class="form-field mb-6">
                         <label for="year" class="form-label">Select a year or select "All" to view all samples.</label>
-                        <select name="year" id="year" class="form-select">
+                        <select name="year" id="year" class="form-control">
                             <option value="">All</option>
                             <option value="1985">1985</option>
                             <option value="1986">1986</option>
                             <option value="1987">1987</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-primary form-control">Submit</button>
-                    <button type="reset" class="btn btn-danger form-control my-4">Reset Fields</button>
+                    <button type="submit" class="btn btn-solid theme-primary form-control">Submit</button>
+                    <button type="reset" class="btn btn-solid theme-danger form-control my-4">Reset Fields</button>
                 </form>
                 <!-- Floating theme button, bottom-right -->
                 <button
                     id="themeFab"
                     type="button"
-                    class="btn btn-outline-secondary rounded-circle shadow"
+                    class="btn-outline theme-secondary rounded-circle shadow"
                     style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#themeOffcanvas"
-                    aria-controls="themeOffcanvas"
+                    data-bs-toggle="drawer"
+                    data-bs-target="#themeDrawer"
+                    aria-controls="themeDrawer"
                     title="Theme"
                 >
                     <span class="theme-icon">
@@ -294,36 +212,29 @@
                 </button>
 
                 <!-- Offcanvas panel -->
-                <div
-                    class="offcanvas offcanvas-end"
-                    tabindex="-1"
-                    id="themeOffcanvas"
-                    aria-labelledby="themeOffcanvasLabel"
-                    role="dialog"
-                    style="width: 260px"
-                >
-                    <div class="offcanvas-header">
-                        <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                    <div class="drawer-header">
+                        <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                     </div>
-                    <div class="offcanvas-body">
+                    <div class="drawer-body">
                         <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
                                 <i class="bi bi-brightness-high-fill"></i> Light
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
                                 <i class="bi bi-moon-fill"></i> Dark
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
                                 <i class="bi bi-display-fill"></i> Match system
                             </button>
                         </div>
                     </div>
-                </div>
+                </dialog>
             </div>
         </main>
         <footer class="end-footer text-center">
-            <img src="../images/NATA-Footer-Banner.png" alt="" class="mw-100" />
+            <img src="../images/NATA-Footer-Banner.png" alt="" class="img-fluid" />
             <div id="footer-site-links">
                 <table class="table" id="footer-table">
                     <tr>
@@ -337,12 +248,12 @@
                 </table>
             </div>
             <div style="padding: 20px">
-                <small class="text-white">
+                <small class="fg-white">
                     Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026 - TVTA
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     The names, logos, and trademarks of featured broadcast networks are the property of their respectful owners. Any and all
                     properties are used solely for navigational purposes to help visitors of the website select the teletext or text service
                     associated with each broadcaster and easily identify the network the teletext or text service data was sourced from.
@@ -351,7 +262,7 @@
                 </small>
                 <br />
                 <br />
-                <small class="text-white">
+                <small class="fg-white">
                     <strong>
                         This site respects your privacy &mdash; no ad tracking. The only cookie is set when a contributor signs in, a cookie
                         that is used to keep them signed in.
