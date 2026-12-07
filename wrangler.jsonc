@@ -62,7 +62,7 @@
 		},
 		{
 			"bucket_name": "nateletext-zips",
-			"binding": "nateletext_zips",
+			"binding": "ZIPS",
 			"remote": true
 		}
 	],
