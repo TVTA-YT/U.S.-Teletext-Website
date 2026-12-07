@@ -59,6 +59,11 @@
 			"bucket_name": "news-images",
 			"binding": "NEWS_MEDIA",
 			"remote": true
+		},
+		{
+			"bucket_name": "nateletext-zips",
+			"binding": "ZIPS",
+			"remote": true
 		}
 	],
 	"kv_namespaces": [
@@ -85,119 +90,61 @@
 					"/files/*"
 				]
 			},
-            "d1_databases": [
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "teletext-staging-v2",
+					"database_id": "617fbe94-4e83-4e5f-b604-2587112829da"
+				},
+				{
+					"binding": "NEWS_DB",
+					"database_name": "teletext-news-staging",
+					"database_id": "25a60809-e9d9-4d45-bcdb-a8fd7ef88984",
+					"remote": true
+				}
+			],
+			"r2_buckets": [
+				{
+					"binding": "GALLERY",
+					"bucket_name": "teletext-gallery",
+					"remote": true
+				},
+				{
+					"binding": "TEXT_ARCHIVE",
+					"bucket_name": "text-service-html",
+					"remote": true
+				},
+				{
+					"binding": "EPG",
+					"bucket_name": "epg-data",
+					"remote": true
+				},
+				{
+					"binding": "TELETEXT",
+					"bucket_name": "decoded-teletext",
+					"remote": true
+				},
+				{
+					"bucket_name": "news-images-staging",
+					"binding": "NEWS_MEDIA",
+					"remote": true
+				},
                 {
-                    "binding": "DB",
-                    "database_name": "teletext-staging-v2",
-                    "database_id": "617fbe94-4e83-4e5f-b604-2587112829da"
-                },
-                {
-                    "binding": "NEWS_DB",
-                    "database_name": "teletext-news-staging",
-                    "database_id": "25a60809-e9d9-4d45-bcdb-a8fd7ef88984",
+                    "binding": "ZIPS",
+                    "bucket_name": "nateletext-zips",
                     "remote": true
                 }
-            ],
-            "r2_buckets": [
-                {
-                    "binding": "GALLERY",
-                    "bucket_name": "teletext-gallery",
-                    "remote": true
-                },
-                {
-                    "binding": "TEXT_ARCHIVE",
-                    "bucket_name": "text-service-html",
-                    "remote": true
-                },
-                {
-                    "binding": "EPG",
-                    "bucket_name": "epg-data",
-                    "remote": true
-                },
-                {
-                    "binding": "TELETEXT",
-                    "bucket_name": "decoded-teletext",
-                    "remote": true
-                },
-                {
-                    "bucket_name": "news-images-staging",
-                    "binding": "NEWS_MEDIA",
-                    "remote": true
-                }
-            ],
-            "kv_namespaces": [
-                {
-                    "binding": "HEADLINES",
-                    "id": "23efc897376544bdb413512d80f3942c"
-                }
-            ],
-            "vars": {
-                "SITE_ORIGIN": "https://nateletext-staging.us-teletext-archive.workers.dev",
-                "EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>"
-            }
-		},
-        "bs6": {
-            "workers_dev": true,
-            "routes": [],
-            "assets": {
-				"directory": "./",
-				"binding": "ASSETS",
-				"not_found_handling": "404-page",
-				"run_worker_first": [
-					"/api/*",
-					"/files/*"
-				]
-			},
-            "d1_databases": [
-                {
-                    "binding": "DB",
-                    "database_name": "teletext-staging-v2",
-                    "database_id": "617fbe94-4e83-4e5f-b604-2587112829da"
-                },
-                {
-                    "binding": "NEWS_DB",
-                    "database_name": "teletext-news-staging",
-                    "database_id": "25a60809-e9d9-4d45-bcdb-a8fd7ef88984",
-                    "remote": true
-                }
-            ],
-            "r2_buckets": [
-                {
-                    "binding": "GALLERY",
-                    "bucket_name": "teletext-gallery",
-                    "remote": true
-                },
-                {
-                    "binding": "TEXT_ARCHIVE",
-                    "bucket_name": "text-service-html",
-                    "remote": true
-                },
-                {
-                    "binding": "EPG",
-                    "bucket_name": "epg-data",
-                    "remote": true
-                },
-                {
-                    "binding": "TELETEXT",
-                    "bucket_name": "decoded-teletext",
-                    "remote": true
-                },
-                {
-                    "bucket_name": "news-images-staging",
-                    "binding": "NEWS_MEDIA",
-                    "remote": true
-                }
-            ],
-            "kv_namespaces": [
-                {
-                    "binding": "HEADLINES",
-                    "id": "23efc897376544bdb413512d80f3942c"
-                }
-            ],
-            "vars": {
-                "SITE_ORIGIN": "https://nateletext-bs6.us-teletext-archive.workers.dev",
-                "EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>"
-            }
-        }
+			],
+			"kv_namespaces": [
+				{
+					"binding": "HEADLINES",
+					"id": "23efc897376544bdb413512d80f3942c"
+				}
+			],
+			"vars": {
+				"SITE_ORIGIN": "https://nateletext-staging.us-teletext-archive.workers.dev",
+				"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>"
+			}
+		}
 	}
 }
