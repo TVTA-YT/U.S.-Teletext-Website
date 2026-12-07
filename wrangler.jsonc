@@ -59,6 +59,11 @@
 			"bucket_name": "news-images",
 			"binding": "NEWS_MEDIA",
 			"remote": true
+		},
+		{
+			"bucket_name": "nateletext-zips",
+			"binding": "nateletext_zips",
+			"remote": true
 		}
 	],
 	"kv_namespaces": [
@@ -123,7 +128,12 @@
 					"bucket_name": "news-images-staging",
 					"binding": "NEWS_MEDIA",
 					"remote": true
-				}
+				},
+                {
+                    "binding": "ZIPS",
+                    "bucket_name": "nateletext-zips",
+                    "remote": true
+                }
 			],
 			"kv_namespaces": [
 				{

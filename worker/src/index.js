@@ -528,6 +528,61 @@ async function listSamplesWithPages(env, folder, extension = "json") {
     return ids.sort();
 }
 
+/* SAMPLE ZIP DOWNLOADS */
+
+// ^ Only redirect to Internet Archive links (so the fallback can't be used to send visitors anywhere else)
+const IA_DOWNLOAD_PATTERN = /^https?:\/\/(?:[a-z0-9-]+\.)*archive\.org\//i;
+
+// ^ Parent folder for every ZIP in the ZIPS bucket ("" = no parent folder). Must match --root in scripts/copy-zips-to-r2.mjs
+const ZIP_ROOT = "";
+
+// & R2 object path for a sample's ZIP in the ZIPS bucket: "<ZIP_ROOT>/<dataset folder>/<IA ID>.zip"
+// The dataset folder is the config's "zipFolder" if set, otherwise the dataset key (e.g. "electra", "nbcTeletext")
+// ! Must match ZIP_FOLDERS in scripts/copy-zips-to-r2.mjs
+function zipKey(dataset, iaID) {
+    const folder = dataset.config.zipFolder ?? dataset.key;
+    return [ZIP_ROOT, folder, `${iaID}.zip`].filter(Boolean).join("/");
+}
+
+// & Serve a sample's ZIP from R2, or return null if it hasn't been copied there yet
+// Supports Range requests, so browsers and download managers can resume large downloads
+async function getZipResponse(env, request, dataset, iaID) {
+    const object = await env.ZIPS.get(zipKey(dataset, iaID), {
+        range: request.headers,
+        onlyIf: request.headers
+    });
+
+    if (!object) return null;
+
+    const headers = new Headers({ "Access-Control-Allow-Origin": "*" });
+    object.writeHttpMetadata(headers);
+    headers.set("etag", object.httpEtag);
+    headers.set("accept-ranges", "bytes");
+    headers.set("cache-control", "public, max-age=86400");
+
+    if (!headers.has("content-type")) headers.set("content-type", "application/zip");
+
+    // The copy script stores the original IA file name; this is only for ZIPs uploaded without one
+    if (!headers.has("content-disposition")) headers.set("content-disposition", `attachment; filename="${iaID}.zip"`);
+
+    // The browser's cached copy is still current ("If-None-Match" / "If-Modified-Since")
+    if (!("body" in object)) return new Response(null, { status: 304, headers });
+
+    // Partial download (Range request)
+    if (request.headers.has("range") && object.range) {
+        const range = object.range;
+        const start = "suffix" in range ? object.size - range.suffix : (range.offset ?? 0);
+        const end = "length" in range && range.length !== undefined ? start + range.length - 1 : object.size - 1;
+
+        headers.set("content-range", `bytes ${start}-${end}/${object.size}`);
+        headers.set("content-length", String(end - start + 1));
+        return new Response(object.body, { status: 206, headers });
+    }
+
+    headers.set("content-length", String(object.size));
+    return new Response(object.body, { headers });
+}
+
 // ^ Image heading banner for the pre-national launch 1983 ExtraVision samples
 const EXTRAVISION_PRELAUNCH_BANNERS = {
     "USTT_CBS-19830315_1": {
@@ -1096,6 +1151,46 @@ async function handleApi(request, env) {
         } catch (error) {
             console.error("Teletext sample lookup failed:", error);
             return errorResponse(`Teletext sample lookup failed: ${error.message}`, 500);
+        }
+    }
+
+    /*
+    * API CALL: /api/download/<dataset>/<id>
+    * This is called by the ZIP icon on each "Results" page.
+    * This serves the sample's ZIP from the ZIP's R2 bucket ("<IA ID>.zip").
+    * If the ZIP hasn't been copied to R2 yet, the browser is sent to the sample's Internet Archive download link instead.
+    */
+    if (url.pathname.startsWith("/api/download/")) {
+        try {
+            const [datasetName, id = "", ...extra] = url.pathname.slice("/api/download/".length).split("/").map(part => decodeURIComponent(part).trim());
+            const dataset = getDatasetEntry(datasetName);
+
+            if (!dataset || !dataset.config.columns.includes("Download_Link") || extra.length) {
+                return errorResponse(`Unknown dataset: ${datasetName}`, 404);
+            }
+
+            if (!id || !SAMPLE_ID_PATTERN.test(id)) return errorResponse("Invalid sample ID", 400);
+
+            // Accept a NAT ID or an old USTT/CATT ID. ZIPs are stored under the IA ID
+            const iaID = await toIaId(env.DB, id);
+
+            const zipResponse = await getZipResponse(env, request, dataset, iaID);
+            if (zipResponse) return zipResponse;
+
+            // Not in R2 yet: fall back to Internet Archive
+            const row = await env.DB.prepare(`
+                SELECT Download_Link FROM ${dataset.config.table}
+                WHERE IA_ID = ?
+                LIMIT 1
+            `).bind(iaID).first();
+
+            const iaLink = String(row?.Download_Link ?? "").trim();
+            if (!IA_DOWNLOAD_PATTERN.test(iaLink)) return errorResponse("No download available for this sample", 404);
+
+            return Response.redirect(iaLink, 302);
+        } catch (error) {
+            console.error("ZIP download failed:", error);
+            return errorResponse(`ZIP download failed: ${error.message}`, 500);
         }
     }
 

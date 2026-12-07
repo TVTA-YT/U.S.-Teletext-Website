@@ -575,8 +575,13 @@ function appendRow(tbody, row, columns, dataset) {
 
         // Showing ZIP download link for all teletext services
         if (c.renderZip) {
-            if (row.Download_Link) {
-                const visible = `<a href="${escapeHtml(row.Download_Link)}" class="text-white"><i class="bi bi-file-zip-fill"></i></a>`;
+            if (hasRealValue(row.Download_Link)) {
+                // Samples with an IA ID download through the Worker, which serves the ZIP from Cloudflare R2
+                // (or sends the browser to Internet Archive if the ZIP hasn't been copied to R2 yet)
+                const zipHref = hasRealValue(row.IA_ID)
+                    ? `${API_BASE}/download/${encodeURIComponent(dataset)}/${encodeURIComponent(getSampleLinkId(row))}`
+                    : String(row.Download_Link).trim();
+                const visible = `<a href="${escapeHtml(zipHref)}" class="text-white"><i class="bi bi-file-zip-fill"></i></a>`;
                 return renderAccessibleCell(visible, `${c.label}: Download link available`);
             }
 
