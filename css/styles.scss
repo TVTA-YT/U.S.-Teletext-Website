@@ -25,13 +25,12 @@ h1 {
     color: #fff !important;
 }
 
-p:not(#gemstar-starsight-program-notice),
+p:not(.tooltip-body, #gemstar-starsight-program-notice),
 span:not(#archive-count, .table-result, .button-text, .station-name, .checked-count, .cursor-position-text, .page-section-text, .copyright-symbol, .my-submissions-multiple-titles, .keep-text-white),
-li,
+li:not(.multiple-programs, .teletext-service-network-list-item),
 label,
 dt,
 dd,
-li,
 label,
 select {
     color: var(--text-color) !important;
@@ -94,9 +93,9 @@ strong {
         }
 
         .menu {
-            justify-content: center;
-
             .text-menu-option {
+                justify-content: center;
+
                 &:hover {
                     background-color: #152de3;
                     color: #fff;

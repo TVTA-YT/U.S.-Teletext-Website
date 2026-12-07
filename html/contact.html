@@ -33,12 +33,12 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
-        <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
-            rel="stylesheet"
-            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
+        <script
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
-        />
+        ></script>
         <script
             defer
             src="https://cloud.umami.is/script.js"
@@ -182,27 +182,27 @@
                 </h1>
             </div>
             <div class="container">
-                <p class="fs-5 text-center">Use the form below to contact us regarding any questions or a tape transfer inquiry.</p>
+                <p class="fs-5 text-center">Use the form below to contact us regarding any questions.</p>
                 <hr aria-hidden="true" />
                 <form action="https://formspree.io/f/xeajzkqp" method="post">
-                    <div class="mb-3">
-                        <label for="name" class="form-label">Name</label>
+                    <div class="form-floating mb-6">
+                        <label for="name">Name</label>
                         <input type="text" name="name" id="name" class="form-control" placeholder="John Doe" />
                     </div>
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Email address</label>
+                    <div class="form-floating mb-6">
+                        <label for="email">Email address</label>
                         <input type="email" name="email" id="email" class="form-control" placeholder="address@domail.com" required />
                     </div>
-                    <div class="mb-3">
+                    <div class="form-field mb-6">
                         <label for="contactReason" class="form-label">Contact Reason</label>
-                        <select name="contactReason" id="contactReason" class="form-select" required>
+                        <select name="contactReason" id="contactReason" class="form-control" required>
                             <option value="" disabled selected hidden>Select an option</option>
                             <option value="question">General Question</option>
                             <option value="transfer">Transfer Inquiry</option>
                             <option value="other">Other Reason</option>
                         </select>
                     </div>
-                    <div class="mb-4">
+                    <div class="mb-8">
                         <label for="notes" class="form-label">Comments</label>
                         <div class="input-group">
                             <textarea
@@ -214,19 +214,19 @@
                             ></textarea>
                         </div>
                     </div>
-                    <div class="cf-turnstile pb-2" data-sitekey="0x4AAAAAAFacw5QJpyc6MUab"></div>
-                    <button type="submit" class="btn btn-primary form-control">Submit Form</button>
-                    <button type="reset" class="btn btn-danger form-control my-4">Reset Fields</button>
+                    <!-- <div class="cf-turnstile pb-2" data-sitekey="0x4AAAAAAFacw5QJpyc6MUab"></div> -->
+                    <button type="submit" class="btn btn-solid theme-primary form-control submission-button">Submit Form</button>
+                    <button type="reset" class="btn btn-solid theme-danger form-control my-4">Reset Fields</button>
                 </form>
-
+                <!-- Floating theme button, bottom-right -->
                 <button
                     id="themeFab"
                     type="button"
-                    class="btn btn-outline-secondary rounded-circle shadow"
+                    class="btn-outline theme-secondary rounded-circle shadow"
                     style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#themeOffcanvas"
-                    aria-controls="themeOffcanvas"
+                    data-bs-toggle="drawer"
+                    data-bs-target="#themeDrawer"
+                    aria-controls="themeDrawer"
                     title="Theme"
                 >
                     <span class="theme-icon">
@@ -235,32 +235,25 @@
                 </button>
 
                 <!-- Offcanvas panel -->
-                <div
-                    class="offcanvas offcanvas-end"
-                    tabindex="-1"
-                    id="themeOffcanvas"
-                    aria-labelledby="themeOffcanvasLabel"
-                    role="dialog"
-                    style="width: 260px"
-                >
-                    <div class="offcanvas-header">
-                        <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                    <div class="drawer-header">
+                        <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                     </div>
-                    <div class="offcanvas-body">
+                    <div class="drawer-body">
                         <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
                                 <i class="bi bi-brightness-high-fill"></i> Light
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
                                 <i class="bi bi-moon-fill"></i> Dark
                             </button>
-                            <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
                                 <i class="bi bi-display-fill"></i> Match system
                             </button>
                         </div>
                     </div>
-                </div>
+                </dialog>
             </div>
         </main>
         <footer class="end-footer text-center">

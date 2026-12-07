@@ -1,17 +1,17 @@
 // ^ Bootstrap 6 JS module
 const BOOTSTRAP_JS = "https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js";
-const bootstrap = import(BOOTSTRAP_JS);
+const bootstrapImport = import(BOOTSTRAP_JS);
 
 // & Enabling tooltips
 function initTooltips(root) {
-    bootstrap
+    bootstrapImport
         .then(({ Tooltip }) => {
-            root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => Tooltip.getOrCreateInstanceOf(el));
+            root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => Tooltip.getOrCreateInstance(el));
         })
         .catch(err => console.error("Could not load Bootstrap tooltips", err));
 }
 
-// This and the Tape Value Map below are used to assist screen readers with pronunciation
+// ^ This and the Tape Value Map below are used to assist screen readers with pronunciation
 const SERVICE_SPOKEN_LABELS = {
     KET: "Kentucky Educational Television",
     AGTEXT: "AGH TEXT",
@@ -33,6 +33,7 @@ const TAPE_VALUE_MAPS = {
     },
 };
 
+// ^ Network logos used for Gemstar and StarSight
 const NETWORK_LOGOS = {
     "ABC Family": "../images/logos/ABC-Family.png",
     "MTV": "../images/logos/MTV.png",
@@ -734,7 +735,7 @@ function renderProgramTitles(rawTitle) {
         return escapeHtml(rawTitle);
     }
 
-    const items = titles.map(t => `<li class="fg-white">${escapeHtml(t)}</li>`).join('');
+    const items = titles.map(t => `<li class="multiple-programs fg-white">${escapeHtml(t)}</li>`).join('');
     return `<ul class="mb-0 ps-0 multiple-programs">${items}</ul>`
 }
 

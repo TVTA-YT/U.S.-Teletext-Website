@@ -80,6 +80,42 @@
                 /* border-inline-end: 1px solid var(--bs-border-color); */
             }
 
+            .service-table-wrap {
+                max-height: 20rem;
+                /* overflow-y: auto; */
+            }
+
+            .service-table {
+                table-layout: fixed;
+                min-width: 40rem;
+            }
+
+            .service-table .service-col {
+                width: 25%;
+            }
+
+            .service-table .format-col {
+                width: 30%;
+            }
+
+            .service-table .data-type-col {
+                width: 30%;
+            }
+
+            .service-table .network-col {
+                width: 45%;
+            }
+
+            .service-table .dates-col {
+                width: 45%;
+            }
+
+            .service-table thead th {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+            }
+
             [data-bs-spy="scroll"] > section {
                 scroll-margin-top: 140px;
             }
@@ -517,218 +553,245 @@
                                     not a definite list. As we discover more services and networks, this list will be updated accordingly.
                                     Also below is a list of text services and additional VBI services.
                                 </p>
-                                <!-- TODO: Give table fixed-width. It should have fixed column sizes and be responsive. Add tables for text and VBI services, 11/29/2026, 04:34 -->
-                                <div class="md:table-responsive">
+                                <section id="teletext-services">
                                     <h3>Teletext Services</h3>
-                                    <table class="table table-bordered table-striped text-center align-middle">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Service</th>
-                                                <th scope="col">Format</th>
-                                                <th scope="col">Network(s)</th>
-                                                <th scope="col">Date Range</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td>Acquire</td>
-                                                <td>WST</td>
-                                                <td>WGN-TV (Chicago, IL)</td>
-                                                <td>Appx. 1990 &ndash; at least 1991</td>
-                                            </tr>
-                                            <tr>
-                                                <td>DakotaText</td>
-                                                <td>WST</td>
-                                                <td>South Dakota Public Television</td>
-                                                <td>1987 &ndash; 1995</td>
-                                            </tr>
-                                            <tr>
-                                                <td>DaTaVizion</td>
-                                                <td>WST</td>
-                                                <td>
-                                                    <ul class="mb-0 teletext-service-network-list">
-                                                        <li class="teletext-service-network-list-item">KICU-TV (San Jose, CA)</li>
-                                                        <li class="teletext-service-network-list-item">Discovery Channel</li>
-                                                    </ul>
-                                                </td>
-                                                <td>Appx. mid-1980s &ndash; appx. 1989</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Electra</td>
-                                                <td>WST</td>
-                                                <td>
-                                                    <ul class="mb-0 teletext-service-network-list">
-                                                        <li class="teletext-service-network-list-item">TBS</li>
-                                                        <li class="teletext-service-network-list-item">
-                                                            Various local stations (list below)
-                                                        </li>
-                                                    </ul>
-                                                </td>
-                                                <td>
-                                                    <ul class="mb-0 teletext-service-network-list">
-                                                        <li class="teletext-service-network-list-item">
-                                                            <strong>National:</strong> January 1, 1985 - June 11, 1993
-                                                        </li>
-                                                        <li class="teletext-service-network-list-item">
-                                                            <strong>Local:</strong> June 23, 1983 - June 11, 1993
-                                                        </li>
-                                                    </ul>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td>ExtraVision</td>
-                                                <td>NABTS</td>
-                                                <td>CBS</td>
-                                                <td>April 4, 1983 &ndash; appx. May 1992</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Keyfax</td>
-                                                <td>WST</td>
-                                                <td>
-                                                    <ul class="mb-0 teletext-service-network-list">
-                                                        <li class="teletext-service-network-list-item">WFLD-TV (Chicago, IL)</li>
-                                                        <li class="teletext-service-network-list-item">WTBS (Superstation)</li>
-                                                    </ul>
-                                                </td>
-                                                <td>Appx. 1982 &ndash; appx. late 1985</td>
-                                            </tr>
-                                            <tr>
-                                                <td>MetroText</td>
-                                                <td>WST</td>
-                                                <td>KTTV-TV (Los Angeles, CA)</td>
-                                                <td>1983 &ndash; appx. 1986</td>
-                                            </tr>
-                                            <tr>
-                                                <td>NBC Teletext</td>
-                                                <td>NABTS</td>
-                                                <td>NBC</td>
-                                                <td>May 16, 1983 &ndash; appx. early 1986</td>
-                                            </tr>
-                                            <tr>
-                                                <td>SSS Teletext</td>
-                                                <td>WST</td>
-                                                <td>TBS</td>
-                                                <td>June 11, 1993 &ndash; January 1, 1998</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Virtext</td>
-                                                <td>WST</td>
-                                                <td>WGN-TV (Chicago, IL)</td>
-                                                <td>1980s &ndash; appx. 1990</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Wisconsin Infotext</td>
-                                                <td>WST</td>
-                                                <td>WHA-TV (PBS Wisconsin)</td>
-                                                <td>1980s</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div class="table-responsive-md">
+                                    <div class="table-responsive service-table-wrap">
+                                        <table
+                                            class="table theme-accent table-bordered table-striped text-center align-middle service-table"
+                                        >
+                                            <colgroup>
+                                                <col class="service-col" />
+                                                <col class="format-col" />
+                                                <col class="network-col" />
+                                                <col class="dates-col" />
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Service</th>
+                                                    <th scope="col">Format</th>
+                                                    <th scope="col">Network(s)</th>
+                                                    <th scope="col">Date Range</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Acquire</td>
+                                                    <td>WST</td>
+                                                    <td>WGN-TV (Chicago, IL)</td>
+                                                    <td>Appx. 1990 &ndash; at least 1991</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>DakotaText</td>
+                                                    <td>WST</td>
+                                                    <td>South Dakota Public Television</td>
+                                                    <td>1987 &ndash; 1995</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>DaTaVizion</td>
+                                                    <td>WST</td>
+                                                    <td>
+                                                        <ul class="mb-0 teletext-service-network-list">
+                                                            <li class="teletext-service-network-list-item">KICU-TV (San Jose, CA)</li>
+                                                            <li class="teletext-service-network-list-item">Discovery Channel</li>
+                                                        </ul>
+                                                    </td>
+                                                    <td>Appx. mid-1980s &ndash; appx. 1989</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Electra</td>
+                                                    <td>WST</td>
+                                                    <td>
+                                                        <ul class="mb-0 teletext-service-network-list">
+                                                            <li class="teletext-service-network-list-item">TBS</li>
+                                                            <li class="teletext-service-network-list-item">
+                                                                Various local stations (list below)
+                                                            </li>
+                                                        </ul>
+                                                    </td>
+                                                    <td>
+                                                        <ul class="mb-0 teletext-service-network-list">
+                                                            <li class="teletext-service-network-list-item">
+                                                                <strong>National:</strong> January 1, 1985 - June 11, 1993
+                                                            </li>
+                                                            <li class="teletext-service-network-list-item">
+                                                                <strong>Local:</strong> June 23, 1983 - June 11, 1993
+                                                            </li>
+                                                        </ul>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>ExtraVision</td>
+                                                    <td>NABTS</td>
+                                                    <td>CBS</td>
+                                                    <td>April 4, 1983 &ndash; appx. May 1992</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Keyfax</td>
+                                                    <td>WST</td>
+                                                    <td>
+                                                        <ul class="mb-0 teletext-service-network-list">
+                                                            <li class="teletext-service-network-list-item">WFLD-TV (Chicago, IL)</li>
+                                                            <li class="teletext-service-network-list-item">WTBS (Superstation)</li>
+                                                        </ul>
+                                                    </td>
+                                                    <td>Appx. 1982 &ndash; appx. late 1985</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>MetroText</td>
+                                                    <td>WST</td>
+                                                    <td>KTTV-TV (Los Angeles, CA)</td>
+                                                    <td>1983 &ndash; appx. 1986</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>NBC Teletext</td>
+                                                    <td>NABTS</td>
+                                                    <td>NBC</td>
+                                                    <td>May 16, 1983 &ndash; appx. early 1986</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>SSS Teletext</td>
+                                                    <td>WST</td>
+                                                    <td>TBS</td>
+                                                    <td>June 11, 1993 &ndash; January 1, 1998</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Virtext</td>
+                                                    <td>WST</td>
+                                                    <td>WGN-TV (Chicago, IL)</td>
+                                                    <td>1980s &ndash; appx. 1990</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Wisconsin Infotext</td>
+                                                    <td>WST</td>
+                                                    <td>WHA-TV (PBS Wisconsin)</td>
+                                                    <td>1980s</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                                <section id="test-services">
                                     <h3>Text Services</h3>
-                                    <table class="table table-bordered table-striped text-center align-middle">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Service</th>
-                                                <th scope="col">Format</th>
-                                                <th scope="col">Network(s)</th>
-                                                <th scope="col">Date Range</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td>ABC PLUS</td>
-                                                <td>Program listings</td>
-                                                <td>ABC</td>
-                                                <td>Appx. 1981 &ndash; 1995</td>
-                                            </tr>
-                                            <tr>
-                                                <td>KCET Newsline</td>
-                                                <td>News bulletins</td>
-                                                <td>KCET-TV (Los Angeles, CA)</td>
-                                                <td>N/A (seen in recordings from 1994)</td>
-                                            </tr>
-                                            <tr>
-                                                <td>KET AGTEXT</td>
-                                                <td>Agricultural news and weather</td>
-                                                <td>Kentucky Educational Television</td>
-                                                <td>December 1983 - January 31, 1999</td>
-                                            </tr>
-                                            <tr>
-                                                <td>IPTV AGIDS</td>
-                                                <td>Agricultural news and weather</td>
-                                                <td>Iowa Public Television</td>
-                                                <td>1980s &ndash; 1990s?</td>
-                                            </tr>
-                                            <tr>
-                                                <td>PENNTEXT</td>
-                                                <td>Local news and information</td>
-                                                <td>WHYY-TV (Philadelphia, PA)</td>
-                                                <td>N/A &ndash; at least 1991</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Wisconsin Infotext</td>
-                                                <td>Agricultural news and weather</td>
-                                                <td>WHA-TV (PBS Wisconsin)</td>
-                                                <td>1980s &ndash; N/A</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div class="table-responsive-md">
+                                    <div class="table-responsive service-table-wrap">
+                                        <table
+                                            class="table theme-primary table-bordered table-striped text-center align-middle service-table"
+                                        >
+                                            <colgroup>
+                                                <col class="service-col" />
+                                                <col class="format-col" />
+                                                <col class="network-col" />
+                                                <col class="dates-col" />
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Service</th>
+                                                    <th scope="col">Format</th>
+                                                    <th scope="col">Network(s)</th>
+                                                    <th scope="col">Date Range</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>ABC PLUS</td>
+                                                    <td>Program listings</td>
+                                                    <td>ABC</td>
+                                                    <td>Appx. 1981 &ndash; 1995</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>KCET Newsline</td>
+                                                    <td>News bulletins</td>
+                                                    <td>KCET-TV (Los Angeles, CA)</td>
+                                                    <td>N/A (seen in recordings from 1994)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>KET AGTEXT</td>
+                                                    <td>Agricultural news and weather</td>
+                                                    <td>Kentucky Educational Television</td>
+                                                    <td>December 1983 - January 31, 1999</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>IPTV AGIDS</td>
+                                                    <td>Agricultural news and weather</td>
+                                                    <td>Iowa Public Television</td>
+                                                    <td>1980s &ndash; 1990s?</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>PENNTEXT</td>
+                                                    <td>Local news and information</td>
+                                                    <td>WHYY-TV (Philadelphia, PA)</td>
+                                                    <td>N/A &ndash; at least 1991</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Wisconsin Infotext</td>
+                                                    <td>Agricultural news and weather</td>
+                                                    <td>WHA-TV (PBS Wisconsin)</td>
+                                                    <td>1980s &ndash; N/A</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                                <section id="vbi-services">
                                     <h3>Other VBI Services</h3>
-                                    <table class="table table-bordered table-striped text-center align-middle">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Service</th>
-                                                <th scope="col">Data Type</th>
-                                                <th scope="col">Network(s)</th>
-                                                <th scope="col">Date Range</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td>Gemstar</td>
-                                                <td>EPG listings</td>
-                                                <td>
-                                                    <ul class="mb-0 teletext-service-network-list">
-                                                        <li class="teletext-service-network-list-item">ABC</li>
-                                                        <li class="teletext-service-network-list-item">CBS</li>
-                                                        <li class="teletext-service-network-list-item">
-                                                            PBS (via National Datacast (NDI))
-                                                        </li>
-                                                    </ul>
-                                                </td>
-                                                <td>Appx. 1997 &ndash; at least 2011</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Silent Radio</td>
-                                                <td>News/Sports/Info</td>
-                                                <td>PBS (via NDI)</td>
-                                                <td>Appx. late 1980s &ndash; N/A</td>
-                                            </tr>
-                                            <tr>
-                                                <td>StarSight</td>
-                                                <td>EPG listings</td>
-                                                <td>
-                                                    <ul class="mb-0 teletext-service-network-list">
-                                                        <li class="teletext-service-network-list-item">MTV</li>
-                                                        <li class="teletext-service-network-list-item">Nickelodeon</li>
-                                                        <li class="teletext-service-network-list-item">PBS (via NDI)</li>
-                                                    </ul>
-                                                </td>
-                                                <td>1993 &ndash; 2003</td>
-                                            </tr>
-                                            <tr>
-                                                <td>WaveTop</td>
-                                                <td>HTML</td>
-                                                <td>PBS (via NDI)</td>
-                                                <td>1998 &ndash; 2002</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
+                                    <div class="table-responsive theme-info service-table-wrap">
+                                        <table class="table table-bordered table-striped text-center align-middle service-table">
+                                            <thead>
+                                                <colgroup>
+                                                    <col class="service-col" />
+                                                    <col class="data-type-col" />
+                                                    <col class="network-col" />
+                                                    <col class="dates-col" />
+                                                </colgroup>
+                                                <tr>
+                                                    <th scope="col">Service</th>
+                                                    <th scope="col">Data Type</th>
+                                                    <th scope="col">Network(s)</th>
+                                                    <th scope="col">Date Range</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Gemstar</td>
+                                                    <td>EPG listings</td>
+                                                    <td>
+                                                        <ul class="mb-0 teletext-service-network-list">
+                                                            <li class="teletext-service-network-list-item">ABC</li>
+                                                            <li class="teletext-service-network-list-item">CBS</li>
+                                                            <li class="teletext-service-network-list-item">
+                                                                PBS (via National Datacast (NDI))
+                                                            </li>
+                                                        </ul>
+                                                    </td>
+                                                    <td>Appx. 1997 &ndash; at least 2011</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Silent Radio</td>
+                                                    <td>News/Sports/Info</td>
+                                                    <td>PBS (via NDI)</td>
+                                                    <td>Appx. late 1980s &ndash; N/A</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>StarSight</td>
+                                                    <td>EPG listings</td>
+                                                    <td>
+                                                        <ul class="mb-0 teletext-service-network-list">
+                                                            <li class="teletext-service-network-list-item">MTV</li>
+                                                            <li class="teletext-service-network-list-item">Nickelodeon</li>
+                                                            <li class="teletext-service-network-list-item">PBS (via NDI)</li>
+                                                        </ul>
+                                                    </td>
+                                                    <td>1993 &ndash; 2003</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>WaveTop</td>
+                                                    <td>HTML</td>
+                                                    <td>PBS (via NDI)</td>
+                                                    <td>1998 &ndash; 2002</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
                                 <p>
                                     There were five stations that broadcast Electra over the air. These are listed below. Additionally,
                                     MetroText was used during the 1984 Summer Olympics and also broadcast Electra pages.
@@ -789,7 +852,7 @@
                                 <div class="row">
                                     <div class="xl:col-6">
                                         <section id="local-national-programming">
-                                            <h2>1.&#41; Local vs. National Programming</h2>
+                                            <p class="h3 fw-bold">1.&#41; Local vs. National Programming</p>
                                             <p>
                                                 The national broadcast networks (ABC, CBS, FOX, NBC) do not provide a 24/7 schedule of
                                                 programming. To make up for time when no programming from the network is being aired,
@@ -821,7 +884,7 @@
                                     </div>
                                     <div class="xl:col-6">
                                         <section id="affiliate-vbi-usage">
-                                            <h2>2.&#41; Local Affiliate Usage of the VBI</h2>
+                                            <p class="h3 fw-bold">2.&#41; Local Affiliate Usage of the VBI</p>
                                             <p>
                                                 Not all local affiliates are alike. Differences in operating practices as well as the type
                                                 of equipment used at each station can affect what signals ended up in each station's VBI.

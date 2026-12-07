@@ -34,12 +34,12 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
-        <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
-            rel="stylesheet"
-            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
+        <script
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
-        />
+        ></script>
         <script
             defer
             src="https://cloud.umami.is/script.js"
@@ -304,9 +304,45 @@
             </div>
             <div class="container">
                 <!-- Sample name and date -->
-                <h2 class="text-center display-6 fw-bold" id="sample-title"></h2>
+                <h2 class="text-center fs-3xl fw-bold" id="sample-title"></h2>
                 <!-- Contributor name -->
-                <p class="text-center fs-4">Submitted by: <span id="contributor-name"></span></p>
+                <p class="text-center fs-lg">Submitted by: <span id="contributor-name"></span></p>
+                <dialog class="drawer drawer-start" id="viewerControls" aria-labelledby="viewerControlsLabel">
+                    <div class="drawer-header">
+                        <h4 class="drawer-title" id="viewerControlsLabel">Viewer Options</h4>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
+                    </div>
+                    <div class="drawer-body">
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optRolling" checked />
+                            <label for="optRolling">Rolling header and page search</label>
+                        </div>
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optRealSearch" checked />
+                            <label for="optRealSearch">Wait for page number (as decoder)</label>
+                        </div>
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optReconstruct" checked />
+                            <label for="optReconstruct">Reconstruct header (if damaged)</label>
+                        </div>
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optRowReveal" checked />
+                            <label for="optRowReveal">Draw rows as they arrive</label>
+                        </div>
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optFlash" checked />
+                            <label for="optFlash">Flashing text</label>
+                        </div>
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optUnscramble" checked />
+                            <label for="optUnscramble">Unscramble encrypted pages</label>
+                        </div>
+                        <div class="form-field">
+                            <input type="checkbox" class="check" id="optAspect" checked />
+                            <label for="optAspect">Aspect ratio (4:3)</label>
+                        </div>
+                    </div>
+                </dialog>
                 <div class="row g-4">
                     <div class="xl:col-8 lg:col-8 md:col-6 sm:col-12">
                         <div class="viewer-screen aspect-ratio" id="screen" tabindex="0" aria-describedby="pageInfo screenHelp">
@@ -319,14 +355,14 @@
                         <p class="visually-hidden" id="screenHelp">
                             Type a three-digit page number to go to a specific page. With the screen focused, the up and down arrow keys
                         </p>
-                        <p class="mt-2 mb-3" id="pageInfo">
+                        <p class="mt-2 mb-3 text-center fst-italic fw-bold p-3 rounded-6" id="pageInfo" style="background-color: #00a2cb">
                             No sample chosen. Choose an available teletext sample from one of the results pages.
                         </p>
                         <form
-                            class="mobile-go-to-page d-flex d-md-none align-items-center justify-content-center gap-2 mt-3"
+                            class="mobile-go-to-page d-flex md:d-none align-items-center justify-content-center gap-2 mt-3"
                             id="mobileGoToPage"
                         >
-                            <button type="button" class="btn btn-outline-secondary" data-command="prev-page" aria-label="Previous page">
+                            <button type="button" class="btn-outline theme-primary" data-command="prev-page" aria-label="Previous page">
                                 <i class="bi bi-chevron-left" aria-hidden="true"></i>
                             </button>
                             <label for="mobilePageInput" class="visually-hidden">Page number</label>
@@ -341,20 +377,20 @@
                                 placeholder="000"
                                 enterkeyhint="go"
                             />
-                            <button type="button" class="btn btn-outline-secondary" data-command="next-page" aria-label="Next page">
+                            <button type="button" class="btn-outline theme-primary" data-command="next-page" aria-label="Next page">
                                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
                             </button>
-                            <button type="submit" class="btn btn-outline-secondary">Go</button>
+                            <button type="submit" class="btn-outline theme-primary">Go</button>
                         </form>
-                        <div class="mobile-goto d-flex d-md-none justify-content-center gap-2 mt-2 mb-4" role="group" aria-label="Subpages">
-                            <button type="button" class="btn btn-outline-secondary" data-command="prev-subpage">
+                        <div class="mobile-goto d-flex md:d-none justify-content-center gap-2 mt-2 mb-4" role="group" aria-label="Subpages">
+                            <button type="button" class="btn-outline theme-primary" data-command="prev-subpage">
                                 <i class="bi bi-chevron-left" aria-hidden="true"></i> Subpage
                             </button>
-                            <button type="button" class="btn btn-outline-secondary" data-command="next-subpage">
+                            <button type="button" class="btn-outline theme-primary" data-command="next-subpage">
                                 Subpage <i class="bi bi-chevron-right" aria-hidden="true"></i>
                             </button>
-                            <button type="button" class="btn btn-outline-secondary" data-command="hold">Hold</button>
-                            <button type="button" class="btn btn-outline-secondary" data-command="reveal">Reveal</button>
+                            <button type="button" class="btn-outline theme-primary" data-command="hold">Hold</button>
+                            <button type="button" class="btn-outline theme-primary" data-command="reveal">Reveal</button>
                         </div>
                         <details class="card">
                             <summary class="card-header">Text version of this page</summary>
@@ -369,43 +405,58 @@
                             <hr />
                             <div class="entry-display mb-3" id="entryDisplay" aria-hidden="true"></div>
                             <div class="keypad mb-3" role="group" aria-label="Page number keys">
-                                <button type="button" class="btn btn-primary" data-digit="1">1</button>
-                                <button type="button" class="btn btn-primary" data-digit="2">2</button>
-                                <button type="button" class="btn btn-primary" data-digit="3">3</button>
-                                <button type="button" class="btn btn-primary" data-digit="4">4</button>
-                                <button type="button" class="btn btn-primary" data-digit="5">5</button>
-                                <button type="button" class="btn btn-primary" data-digit="6">6</button>
-                                <button type="button" class="btn btn-primary" data-digit="7">7</button>
-                                <button type="button" class="btn btn-primary" data-digit="8">8</button>
-                                <button type="button" class="btn btn-primary" data-digit="9">9</button>
-                                <button type="button" class="btn btn-outline-primary" data-command="hold">Hold</button>
-                                <button type="button" class="btn btn-primary" data-digit="0">0</button>
-                                <button type="button" class="btn btn-outline-primary" data-command="reveal">Reveal</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="1">1</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="2">2</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="3">3</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="4">4</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="5">5</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="6">6</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="7">7</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="8">8</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="9">9</button>
+                                <button type="button" class="btn-outline theme-primary" data-command="hold">Hold</button>
+                                <button type="button" class="btn-solid theme-primary" data-digit="0">0</button>
+                                <button type="button" class="btn-outline theme-primary" data-command="reveal">Reveal</button>
                             </div>
                             <div class="d-grid gap-2 mb-3" style="grid-template-columns: 1fr 1fr">
-                                <button type="button" class="btn btn-outline-primary" data-command="prev-page">Previous Page</button>
-                                <button type="button" class="btn btn-outline-primary" data-command="next-page">Next Page</button>
-                                <button type="button" class="btn btn-outline-primary" data-command="prev-subpage">Previous Subpage</button>
-                                <button type="button" class="btn btn-outline-primary" data-command="next-subpage">Next Subpage</button>
+                                <button type="button" class="btn-outline theme-primary" data-command="prev-page">Previous Page</button>
+                                <button type="button" class="btn-outline theme-primary" data-command="next-page">Next Page</button>
+                                <button type="button" class="btn-outline theme-primary" data-command="prev-subpage">
+                                    Previous Subpage
+                                </button>
+                                <button type="button" class="btn-outline theme-primary" data-command="next-subpage">Next Subpage</button>
                             </div>
                             <button
                                 type="button"
-                                class="btn btn-outline-primary w-100 mb-3"
+                                class="btn-outline theme-primary w-100 mb-3"
                                 data-command="boxed"
                                 aria-pressed="false"
                                 disabled
                             >
                                 Newsflash Box Only
                             </button>
-                            <button type="button" class="btn btn-outline-primary w-100 mb-3" data-command="fullscreen" aria-pressed="false">
+                            <button
+                                type="button"
+                                class="btn-outline theme-primary w-100 mb-3"
+                                data-command="fullscreen"
+                                aria-pressed="false"
+                            >
                                 <i class="bi bi-fullscreen" aria-hidden="true"></i> Full screen
+                            </button>
+                            <button
+                                type="button"
+                                class="btn-solid theme-success w-100 mb-3"
+                                data-bs-toggle="dialog"
+                                data-bs-target="#viewerControls"
+                            >
+                                Viewer Controls
                             </button>
                             <div class="text-center pb-4">
                                 <button
                                     type="button"
-                                    class="btn w-100 mb-3"
+                                    class="btn-solid w-100 mb-3"
                                     id="keyboard-shortcut-button"
-                                    data-bs-toggle="modal"
+                                    data-bs-toggle="dialog"
                                     data-bs-target="#keyboardShortCut"
                                     style="background-color: #00a2cb; color: #fff"
                                 >
@@ -413,118 +464,70 @@
                                 </button>
                             </div>
                             <!-- * GUIDE MODAL * -->
-                            <div
-                                class="modal fade"
-                                id="keyboardShortCut"
-                                tabindex="-1"
-                                aria-labelledby="keyboardShortCutLabel"
-                                aria-hidden="true"
-                            >
-                                <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-                                    <div class="modal-content">
-                                        <div class="modal-header">
-                                            <h2 class="modal-title h3" id="keyboardShortCutLabel">Keyboard Shortcuts</h2>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <table
-                                                class="table custom-results-table table-bordered table-striped mb-3 text-center align-middle"
-                                            >
-                                                <thead>
-                                                    <tr>
-                                                        <th scope="col">Keys</th>
-                                                        <th scope="col">Action</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    <tr>
-                                                        <td class="fw-bold">Num keys</td>
-                                                        <td>Go to a specific page</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Period key</td>
-                                                        <td>Hold current page</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">R</td>
-                                                        <td>Reveal hidden text</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">X</td>
-                                                        <td>Newsflash box only / full page</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">U</td>
-                                                        <td>Unscramble/re-scramble subscription pages</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">+ / -</td>
-                                                        <td>Next / previous page</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Up / Down arrow</td>
-                                                        <td>Next / previous page (when viewer is focused)</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Left / Right arrow</td>
-                                                        <td>View subpages (when viewer is focused)</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td class="fw-bold">Escape / Delete (macOS)</td>
-                                                        <td>Cancel page entry</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                                        </div>
-                                    </div>
+                            <dialog class="dialog" id="keyboardShortCut" aria-labelledby="keyboardShortCutLabel">
+                                <div class="dialog-header">
+                                    <h2 class="dialog-title h2" id="keyboardShortCutLabel">Keyboard Shortcuts</h2>
+                                    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
                                 </div>
+                                <div class="dialog-body">
+                                    <table class="table custom-results-table table-bordered table-striped mb-3 text-center align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Keys</th>
+                                                <th scope="col">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td class="fw-bold">Num keys</td>
+                                                <td>Go to a specific page</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">Period key</td>
+                                                <td>Hold current page</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">R</td>
+                                                <td>Reveal hidden text</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">X</td>
+                                                <td>Newsflash box only / full page</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">U</td>
+                                                <td>Unscramble/re-scramble subscription pages</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">+ / -</td>
+                                                <td>Next / previous page</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">Up / Down arrow</td>
+                                                <td>Next / previous page (when viewer is focused)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">Left / Right arrow</td>
+                                                <td>View subpages (when viewer is focused)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold">Escape / Delete (macOS)</td>
+                                                <td>Cancel page entry</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </dialog>
+                            <div class="form-field">
+                                <label for="pageSelect" class="form-label">Pages in this sample</label>
+                                <select class="form-control" id="pageSelect" disabled></select>
                             </div>
-                            <label for="pageSelect" class="form-label">Pages in this sample</label>
-                            <select class="form-select" id="pageSelect" disabled></select>
                         </section>
                         <section class="mb-4" aria-labelledby="flagsHeading">
                             <h2 class="h5" id="flagsHeading">Header Flags</h2>
                             <ul class="mb-0" id="pageFlags">
                                 <li class="text-body-secondary">None set</li>
                             </ul>
-                        </section>
-                        <section class="mb-4" aria-labelledby="optionsHeading">
-                            <h2 class="h5" id="optionsHeading">Display</h2>
-                            <div class="form-check">
-                                <input type="checkbox" class="form-check-input" id="optRolling" checked />
-                                <label for="optRolling" class="form-check-label">Rolling header and page search</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="optRealSearch" checked />
-                                <label class="form-check-label" for="optRealSearch">
-                                    Wait for the page to come round (realistic search)
-                                </label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="optReconstruct" checked />
-                                <label class="form-check-label" for="optReconstruct">
-                                    Reconstructed header (clean text, running clock)
-                                </label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="optRowReveal" checked />
-                                <label class="form-check-label" for="optRowReveal">Draw rows as they arrive</label>
-                            </div>
-                            <div class="form-check">
-                                <input type="checkbox" class="form-check-input" id="optFlash" checked />
-                                <label for="optFlash" class="form-check-label">Flashing text</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="optUnscramble" checked />
-                                <label class="form-check-label" for="optUnscramble">Unscramble subscription pages</label>
-                            </div>
-                            <div class="form-check">
-                                <input type="checkbox" class="form-check-input" id="optAspect" checked />
-                                <label for="optAspect" class="form-check-label">Aspect ratio (4:3)</label>
-                            </div>
                         </section>
                     </div>
                 </div>

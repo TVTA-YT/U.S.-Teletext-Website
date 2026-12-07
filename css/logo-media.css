@@ -1,4 +1,4 @@
-@media (min-width: 1400px) {
+@media (min-width: 1536px) {
     /* LOGOS */
     .abc-plus-logo {
         width: 25% !important;
@@ -60,79 +60,79 @@
         width: 30% !important;
     }
 
-    #kfmb-logo {
+    .kfmb-logo {
         width: 80%;
     }
 
-    #kgan-logo {
+    .kgan-logo {
         width: 40%;
     }
 
-    #kiro-logo {
+    .kiro-logo {
         width: 70%;
     }
 
-    #kmtv-logo {
+    .kmtv-logo {
         width: 50%;
     }
 
-    #kstp-logo {
+    .kstp-logo {
         width: 50%;
     }
 
-    #whas-logo {
+    .whas-logo {
         width: 50%;
     }
 
-    #wkyc-logo {
+    .wkyc-logo {
         width: 75%;
     }
 
-    #wkyt-logo {
+    .wkyt-logo {
         width: 75%;
     }
 
-    #wrc-logo {
+    .wrc-logo {
         width: 72%;
     }
 
-    #kold-logo {
+    .kold-logo {
         width: 45%;
     }
 
-    #koln-logo {
+    .koln-logo {
         width: 75%;
     }
 
-    #wdaf-logo {
+    .wdaf-logo {
         width: 55%;
     }
 
-    #wdbj-logo {
+    .wdbj-logo {
         width: 55%;
     }
 
-    #wjbk-logo {
+    .wjbk-logo {
         width: 80%;
     }
 
-    #wjxt-logo {
+    .wjxt-logo {
         width: 55%;
     }
 
-    #wjw-logo {
+    .wjw-logo {
         width: 80%;
     }
 
-    #wmar-logo {
+    .wmar-logo {
         width: 48%;
     }
 
-    #wtcn-logo {
+    .wtcn-logo {
         width: 65%;
     }
 
-    #wthi-logo {
+    .wthi-logo {
         width: 65%;
     }
 
@@ -150,7 +150,7 @@
     }
 }
 
-@media (min-width: 1200px) and (max-width: 1399px) {
+@media (min-width: 1280px) and (max-width: 1535px) {
     /* LOGOS */
     .abc-plus-logo {
         width: 25% !important;
@@ -212,79 +212,79 @@
         width: 30% !important;
     }
 
-    #kfmb-logo {
+    .kfmb-logo {
         width: 80%;
     }
 
-    #kgan-logo {
+    .kgan-logo {
         width: 40%;
     }
 
-    #kiro-logo {
+    .kiro-logo {
         width: 70%;
     }
 
-    #kmtv-logo {
+    .kmtv-logo {
         width: 50%;
     }
 
-    #kstp-logo {
+    .kstp-logo {
         width: 50%;
     }
 
-    #whas-logo {
+    .whas-logo {
         width: 50%;
     }
 
-    #wkyc-logo {
+    .wkyc-logo {
         width: 75%;
     }
 
-    #wkyt-logo {
+    .wkyt-logo {
         width: 75%;
     }
 
-    #wrc-logo {
+    .wrc-logo {
         width: 72%;
     }
 
-    #kold-logo {
+    .kold-logo {
         width: 57%;
     }
 
-    #koln-logo {
+    .koln-logo {
         width: 60%;
     }
 
-    #wdaf-logo {
+    .wdaf-logo {
         width: 55%;
     }
 
-    #wdbj-logo {
+    .wdbj-logo {
         width: 55%;
     }
 
-    #wjbk-logo {
+    .wjbk-logo {
         width: 80%;
     }
 
-    #wjxt-logo {
+    .wjxt-logo {
         width: 55%;
     }
 
-    #wjw-logo {
+    .wjw-logo {
         width: 80%;
     }
 
-    #wmar-logo {
+    .wmar-logo {
         width: 48%;
     }
 
-    #wtcn-logo {
+    .wtcn-logo {
         width: 65%;
     }
 
-    #wthi-logo {
+    .wthi-logo {
         width: 65%;
     }
 
@@ -302,7 +302,7 @@
     }
 }
 
-@media (min-width: 992px) and (max-width: 1199px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
     /* LOGOS */
     .abc-plus-logo {
         width: 35% !important;
@@ -364,79 +364,79 @@
         width: 35% !important;
     }
 
-    #kfmb-logo {
+    .kfmb-logo {
+        width: 75%;
+    }
+
+    .kgan-logo {
+        width: 40%;
+    }
+
+    .kiro-logo {
+        width: 70%;
+    }
+
+    .kmtv-logo {
+        width: 45%;
+    }
+
+    .kstp-logo {
+        width: 45%;
+    }
+
+    .wdaf-logo {
+        width: 50%;
+    }
+
+    .whas-logo {
+        width: 50%;
+    }
+
+    .wkyc-logo {
         width: 65%;
     }
 
-    #kgan-logo {
-        width: 30%;
+    .wkyt-logo {
+        width: 72%;
     }
 
-    #kiro-logo {
-        width: 60%;
-    }
-
-    #kmtv-logo {
-        width: 35%;
-    }
-
-    #kstp-logo {
-        width: 35%;
-    }
-
-    #wdaf-logo {
-        width: 40%;
-    }
-
-    #whas-logo {
-        width: 40%;
-    }
-
-    #wkyc-logo {
-        width: 55%;
-    }
-
-    #wkyt-logo {
-        width: 62%;
-    }
-
-    #wrc-logo {
-        width: 55%;
-    }
-
-    #kold-logo {
-        width: 32%;
-    }
-
-    #koln-logo {
-        width: 60%;
-    }
-
-    #wdbj-logo {
-        width: 40%;
-    }
-
-    #wjbk-logo {
-        width: 60%;
-    }
-
-    #wjxt-logo {
-        width: 40%;
-    }
-
-    #wjw-logo {
+    .wrc-logo {
         width: 65%;
     }
 
-    #wmar-logo {
+    .kold-logo {
+        width: 42%;
+    }
+
+    .koln-logo {
+        width: 70%;
+    }
+
+    .wdbj-logo {
+        width: 50%;
+    }
+
+    .wjbk-logo {
+        width: 70%;
+    }
+
+    .wjxt-logo {
+        width: 50%;
+    }
+
+    .wjw-logo {
+        width: 75%;
+    }
+
+    .wmar-logo {
         width: 34%;
     }
 
-    #wtcn-logo {
+    .wtcn-logo {
         width: 40%;
     }
 
-    #wthi-logo {
+    .wthi-logo {
         width: 50%;
     }
 
@@ -454,7 +454,7 @@
     }
 }
 
-@media (min-width: 768px) and (max-width: 991px) {
+@media (min-width: 768px) and (max-width: 1023px) {
     /* LOGOS */
     .abc-plus-logo {
         width: 25% !important;
@@ -516,79 +516,79 @@
         width: 30% !important;
     }
 
-    #kfmb-logo {
+    .kfmb-logo {
         width: 75%;
     }
 
-    #kgan-logo {
+    .kgan-logo {
         width: 40%;
     }
 
-    #kiro-logo {
+    .kiro-logo {
         width: 70%;
     }
 
-    #kmtv-logo {
+    .kmtv-logo {
         width: 40%;
     }
 
-    #kstp-logo {
+    .kstp-logo {
         width: 40%;
     }
 
-    #wdaf-logo {
+    .wdaf-logo {
         width: 50%;
     }
 
-    #whas-logo {
+    .whas-logo {
         width: 45%;
     }
 
-    #wkyc-logo {
+    .wkyc-logo {
         width: 65%;
     }
 
-    #wkyt-logo {
+    .wkyt-logo {
         width: 70%;
     }
 
-    #wrc-logo {
+    .wrc-logo {
         width: 60%;
     }
 
-    #kold-logo {
+    .kold-logo {
         width: 45%;
     }
 
-    #koln-logo {
+    .koln-logo {
         width: 65%;
     }
 
-    #wdbj-logo {
+    .wdbj-logo {
         width: 45%;
     }
 
-    #wjbk-logo {
+    .wjbk-logo {
         width: 65%;
     }
 
-    #wjxt-logo {
+    .wjxt-logo {
         width: 45%;
     }
 
-    #wjw-logo {
+    .wjw-logo {
         width: 70%;
     }
 
-    #wmar-logo {
+    .wmar-logo {
         width: 40%;
     }
 
-    #wtcn-logo {
+    .wtcn-logo {
         width: 45%;
     }
 
-    #wthi-logo {
+    .wthi-logo {
         width: 55%;
     }
 
@@ -668,79 +668,79 @@
         width: 35% !important;
     }
 
-    #kfmb-logo {
+    .kfmb-logo {
         width: 80%;
     }
 
-    #kgan-logo {
+    .kgan-logo {
         width: 50%;
     }
 
-    #kiro-logo {
+    .kiro-logo {
         width: 80%;
     }
 
-    #kmtv-logo {
+    .kmtv-logo {
         width: 50%;
     }
 
-    #kstp-logo {
+    .kstp-logo {
         width: 45%;
     }
 
-    #wdaf-logo {
+    .wdaf-logo {
         width: 55%;
     }
 
-    #whas-logo {
+    .whas-logo {
         width: 55%;
     }
 
-    #wkyc-logo {
+    .wkyc-logo {
         width: 75%;
     }
 
-    #wkyt-logo {
+    .wkyt-logo {
         width: 80%;
     }
 
-    #wrc-logo {
+    .wrc-logo {
         width: 70%;
     }
 
-    #kold-logo {
+    .kold-logo {
         width: 55%;
     }
 
-    #koln-logo {
+    .koln-logo {
         width: 75%;
     }
 
-    #wdbj-logo {
+    .wdbj-logo {
         width: 55%;
     }
 
-    #wjbk-logo {
+    .wjbk-logo {
         width: 75%;
     }
 
-    #wjxt-logo {
+    .wjxt-logo {
         width: 50%;
     }
 
-    #wjw-logo {
+    .wjw-logo {
         width: 80%;
     }
 
-    #wmar-logo {
+    .wmar-logo {
         width: 50%;
     }
 
-    #wtcn-logo {
+    .wtcn-logo {
         width: 55%;
     }
 
-    #wthi-logo {
+    .wthi-logo {
         width: 60%;
     }
 

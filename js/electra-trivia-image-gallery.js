@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(setUpGallery)
         .catch(error => {
             console.error('Failed to load gallery data:', error);
-            container.innerHTML = '<p class="text-center text-danger">Unable to load images. There may be an issue somewhere.</p>';
+            container.innerHTML = '<p class="text-center fg-danger">Unable to load images. There may be an issue somewhere.</p>';
             yearSelect.disabled = true;
             monthSelect.disabled = true;
         });
@@ -146,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderToken++; // stop any images still loading
         currentItems = [];
         const prompt = document.createElement('p');
-        prompt.className = 'text-center text-body-secondary py-4';
+        prompt.className = 'text-center fg-secondary py-4';
         prompt.textContent = text;
         container.replaceChildren(prompt);
         status.textContent = '';
@@ -254,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const img = document.createElement('img');
             img.dataset.src = item.imageURL;
             img.alt = buildAltText(item);
-            img.className = 'figure-img max-w-100 border border-white rounded expandable-image loading';
+            img.className = 'figure-img max-w-100 expandable-image loading';
             button.appendChild(img);
             col.appendChild(button);
 
@@ -314,14 +314,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const fullscreenElements = {};
 
     // & Build the full screen viewer
+    // * A native <dialog> opened with showModal(): the browser keeps keyboard focus inside it, hides the page behind it
+    // * from screen readers, and closes it with Escape
     function buildFullscreenViewer() {
-        const overlay = document.createElement('div');
+        const overlay = document.createElement('dialog');
         overlay.id = 'fullscreen-image-viewer';
         overlay.className = 'fullscreen-overlay';
-        overlay.setAttribute('role', 'dialog');
-        overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-label', 'Full screen image viewer');
-        overlay.hidden = true;
 
         // ^ Close button
         const closeBtn = document.createElement('button');
@@ -377,6 +376,9 @@ document.addEventListener('DOMContentLoaded', () => {
             fullscreenImageNavigate(relativeX > rect.width / 2 ? 1 : -1);
         });
 
+        // ^ However the viewer closes (close button, Escape, or the browser), tidy up the same way
+        overlay.addEventListener('close', onFullscreenClosed);
+
         // ^ Mouse wheel, trackpad and touch. "passive: false" lets the wheel handler stop the page behind from scrolling
         overlay.addEventListener('wheel', onFullscreenWheel, { passive: false });
         overlay.addEventListener('touchstart', onFullscreenTouchStart, { passive: true });
@@ -390,7 +392,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show overlay and lock the page behind it so it doesn't scroll
         fullscreenLastFocused = document.activeElement;
         fullscreenOpen = true;
-        fullscreenElements.overlay.hidden = false;
+        fullscreenElements.overlay.showModal();
         document.body.classList.add('fullscreen-lock');
 
         renderFullscreenFrame(index);
@@ -406,12 +408,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 3000);
     }
 
-    // & Close the full screen viewer
+    // & Close the full screen viewer (the "close" event then runs onFullscreenClosed)
     function closeFullscreen() {
-        if (!fullscreenOpen) return;
+        if (fullscreenOpen) fullscreenElements.overlay.close();
+    }
 
+    // & Runs every time the viewer closes, including when Escape closes it
+    function onFullscreenClosed() {
         fullscreenOpen = false;
-        fullscreenElements.overlay.hidden = true;
         document.body.classList.remove('fullscreen-lock');
         clearTimeout(fullscreenRetryTimer);
 
@@ -514,13 +518,11 @@ document.addEventListener('DOMContentLoaded', () => {
         fullscreenTouchStartY = null;
     }
 
-    // Keyboard: Escape closes, arrow keys change image (only while the viewer is open)
+    // Keyboard: arrow keys change image while the viewer is open (the <dialog> handles Escape itself)
     document.addEventListener('keydown', (event) => {
         if (!fullscreenOpen) return;
 
-        if (event.key === 'Escape') {
-            closeFullscreen();
-        } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
             event.preventDefault();
             fullscreenImageNavigate(1);
         } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {

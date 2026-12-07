@@ -34,12 +34,12 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
-        <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
-            rel="stylesheet"
-            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
+        <script
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
-        />
+        ></script>
         <script
             defer
             src="https://cloud.umami.is/script.js"
@@ -65,10 +65,82 @@
                 height: 2rem !important;
             }
 
+            .filmstrip {
+                position: relative; /* lets the script measure thumbnail positions within the strip */
+                overflow-x: auto;
+                overscroll-behavior-x: contain;
+                scroll-snap-type: x proximity;
+                padding-block: 0.75rem;
+            }
+
+            .filmstrip-list {
+                display: flex;
+                gap: 0.75rem;
+                list-style: none;
+                margin: 0;
+                padding: 0 0.75rem;
+            }
+
+            .filmstrip-list > li {
+                flex: 0 0 auto;
+                scroll-snap-align: center;
+            }
+
+            .filmstrip-thumb {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.25rem;
+                padding: 0;
+                border: 3px solid transparent;
+                border-radius: 0.5rem;
+                background: none;
+                color: inherit;
+                cursor: pointer;
+            }
+
+            .filmstrip-thumb img,
+            .filmstrip-fallback {
+                display: block;
+                height: 120px;
+                aspect-ratio: 4 / 3;
+                border-radius: 0.375rem;
+            }
+
+            .filmstrip-fallback {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.875rem;
+                border: 1px solid currentColor;
+            }
+
+            .filmstrip-label {
+                font-size: 0.875rem;
+            }
+
+            .filmstrip-thumb[aria-current="true"] {
+                border-color: #fff800;
+            }
+
+            .filmstrip-thumb:focus-visible {
+                outline: 3px solid #33c5ff;
+                outline-offset: 2px;
+            }
+
+            /* .image-frame {
+                width: fit-content;
+                max-width: 50%;
+                margin-inline: auto;
+            } */
+
             #spinner-container {
                 position: absolute;
-                top: 47%;
-                left: 49.5%;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
             }
         </style>
     </head>
@@ -206,86 +278,68 @@
             </div>
             <div class="container">
                 <!-- Sample name and date -->
-                <h2 class="text-center display-6 fw-bold" id="sample-title"></h2>
+                <h2 class="text-center fs-3xl fw-bold" id="sample-title"></h2>
 
                 <!-- Contributor name -->
-                <p class="text-center fs-4">Submitted by: <span id="contributor-name"></span></p>
+                <p class="text-center fs-lg">Submitted by: <span id="contributor-name"></span></p>
 
                 <p class="text-center">Click on the image to enlarge it.</p>
 
-                <!-- Navigation buttons -->
-                <div class="text-center pb-3">
-                    <button type="button" class="btn btn-info me-4" id="previous-image">
-                        <span><i class="bi bi-arrow-left-circle-fill fs-2" style="width: 50% !important"></i></span>
-                    </button>
-                    <button type="button" class="btn btn-info fs-2" id="next-image">
-                        <span><i class="bi bi-arrow-right-circle-fill"></i></span>
-                    </button>
-                </div>
-
                 <!-- Images -->
                 <div class="teletext-image-view">
-                    <div class="text-center">
-                        <div class="position-relative mx-auto">
-                            <figure class="figure mb-0">
-                                <img
-                                    src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-                                    alt=""
-                                    class="figure-img max-w-100 border border-white rounded-2"
-                                    id="teletext-image"
-                                    data-bs-target="#imageModal"
-                                    data-bs-caption=""
-                                />
-                            </figure>
-                            <div id="spinner-container">
-                                <div class="spinner-border fg-white" id="spinner" role="status" aria-hidden="true">
-                                    <span class="visually-hidden">Loading...</span>
-                                </div>
+                    <div class="image-frame position-relative">
+                        <figure class="figure align-items-center mb-0">
+                            <img
+                                src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+                                alt=""
+                                class="figure-img max-w-100"
+                                id="teletext-image"
+                                data-bs-caption=""
+                            />
+                        </figure>
+                        <div id="spinner-container">
+                            <div class="spinner-border fg-white" id="spinner" role="status" aria-hidden="true">
+                                <span class="visually-hidden">Loading...</span>
                             </div>
                         </div>
                     </div>
-
                     <!-- Page count -->
-                    <p class="display-6 text-center pt-3" id="page-count"></p>
-                    <p class="text-center fs-4 fst-italic">Page Number: <span id="actual-page-number"></span></p>
+                    <p class="display-6 text-center mb-0" id="page-count"></p>
+                    <!-- <p class="text-center fs-4 fst-italic mb-0">Page Number: <span id="actual-page-number"></span></p> -->
+
+                    <section class="pt-3" aria-labelledby="filmstrip-heading">
+                        <h3 id="filmstrip-heading" class="visually-hidden">All pages in this sample</h3>
+                        <div class="filmstrip" id="filmstrip" tabindex="0" role="region" aria-labelledby="filmstrip-heading" hidden>
+                            <ol class="filmstrip-list" id="filmstrip-list"></ol>
+                        </div>
+                    </section>
 
                     <!-- Page number input -->
-                    <div class="text-center pt-4">
+                    <div class="text-center pt-7">
                         <form id="page-form-input">
-                            <div class="mb-3">
+                            <div class="mb-6">
                                 <label for="input-number" class="form-label">Go to page number</label>
                                 <input type="number" name="input-number" id="input-number" class="form-control m-auto" />
-                                <button type="submit" class="btn btn-primary mt-3">Go to Page</button>
+                                <button type="submit" class="btn-solid theme-primary mt-3">Go to Page</button>
                                 <p id="page-form-error" role="alert"></p>
                             </div>
                         </form>
                     </div>
 
-                    <hr aria-hidden="true" />
-                    <h3 class="text-center display-5">Image Gallery</h3>
-                    <p class="text-center">Click an image below to display it in the viewer above.</p>
-
-                    <!-- Image gallery -->
-                    <div id="teletext-image-gallery-grid" role="group">
-                        <div class="row justify-content-center pt-3">
-                            <div class="col-2 p-2"></div>
-                        </div>
-                    </div>
-                    <div class="text-center py-3">
-                        <button type="button" class="btn btn-primary d-none" id="load-more-images"></button>
-                    </div>
-                    <p id="loading">Loading gallery&hellip;</p>
-                    <p id="loading-error" hidden>Could not load this gallery. The stream may not exist or the manifest failed to load.</p>
+                    <p id="loading" class="text-center">Loading gallery&hellip;</p>
+                    <p id="loading-error" class="text-center" hidden>
+                        Could not load this gallery. The stream may not exist or the manifest failed to load.
+                    </p>
 
                     <!-- Floating theme button, bottom-right -->
                     <button
                         id="themeFab"
                         type="button"
-                        class="btn btn-outline-secondary rounded-circle shadow"
+                        class="btn-outline theme-secondary rounded-circle shadow"
                         style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                        data-bs-toggle="offcanvas"
-                        data-bs-target="#themeOffcanvas"
-                        aria-controls="themeOffcanvas"
+                        data-bs-toggle="drawer"
+                        data-bs-target="#themeDrawer"
+                        aria-controls="themeDrawer"
                         title="Theme"
                     >
                         <span class="theme-icon">
@@ -294,32 +348,25 @@
                     </button>
 
                     <!-- Offcanvas panel -->
-                    <div
-                        class="offcanvas offcanvas-end"
-                        tabindex="-1"
-                        id="themeOffcanvas"
-                        aria-labelledby="themeOffcanvasLabel"
-                        role="dialog"
-                        style="width: 260px"
-                    >
-                        <div class="offcanvas-header">
-                            <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                    <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                        <div class="drawer-header">
+                            <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                         </div>
-                        <div class="offcanvas-body">
+                        <div class="drawer-body">
                             <div class="d-grid gap-2">
-                                <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
+                                <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
                                     <i class="bi bi-brightness-high-fill"></i> Light
                                 </button>
-                                <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
+                                <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
                                     <i class="bi bi-moon-fill"></i> Dark
                                 </button>
-                                <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
+                                <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
                                     <i class="bi bi-display-fill"></i> Match system
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </dialog>
                 </div>
             </div>
         </main>

@@ -34,12 +34,12 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
-        <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
-            rel="stylesheet"
-            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
+        <script
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
-        />
+        ></script>
         <script
             defer
             src="https://cloud.umami.is/script.js"
@@ -188,11 +188,10 @@
                 <div class="text-center pb-4">
                     <button
                         type="button"
-                        class="btn w-75"
+                        class="btn btn-solid w-75"
                         id="editor-guide-button"
-                        data-bs-toggle="modal"
+                        data-bs-toggle="drawer"
                         data-bs-target="#teletextEditorGuide"
-                        role="dialog"
                         style="background-color: #fe3838; color: #fff"
                     >
                         T42 Teletext Editor Guide
@@ -202,342 +201,315 @@
                     <strong>NOTE: The editor is not available on mobile. Please use a desktop or laptop computer to use the editor.</strong>
                 </p>
                 <!-- * GUIDE MODAL * -->
-                <div
-                    class="modal fade"
+                <dialog
+                    class="drawer drawer-start"
+                    data-bs-scroll="true"
+                    data-bs-backdrop="false"
                     id="teletextEditorGuide"
-                    tabindex="-1"
                     aria-labelledby="teletextEditorGuideLabel"
-                    aria-hidden="true"
                 >
-                    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h2 class="modal-title h3" id="teletextEditorGuideLabel">Using the T42 Teletext Editor</h2>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-                            <div class="modal-body">
-                                <p>
-                                    Welcome to the T42 Teletext Editor! This guide will help teach you how to use this editor to clean up
-                                    teletext pages.
-                                </p>
-                                <hr aria-hidden="true" />
-                                <section id="getting-started">
-                                    <h2 class="h4">Getting Started</h2>
-                                    <p>
-                                        To get started, you must first convert your T34 NTSC WST file to a T42 PAL WST file. The code use
-                                        for this editor is based on an existing teletext editor used for the Teletext Archive website; the
-                                        GitHub repository is <a href="https://github.com/grim-fandango/teletext-recovery-editor">here</a>.
-                                        To convert your T34 to T32, simply use the C# (C-Sharp) script found
-                                        <a href="https://github.com/TVTA-YT/NTSC-WST-Teletext-Resources/releases">here</a>. If you want to
-                                        save your work for later editing, click the "Save Work" file. A JSON file will be exported and
-                                        saved. To continue where you left off, simply import that JSON file into the editor.
-                                    </p>
-                                </section>
-                                <hr aria-hidden="true" />
-                                <section id="actions">
-                                    <h2 class="h4">Actions</h2>
-                                    <section id="open-t42_open-session-json">
-                                        <h2 class="h5">Open T42/Session JSON File</h2>
-                                        <h2 class="h6">Open T42</h2>
-                                        <p>
-                                            After the conversion, a new T42 file will be produced. When you have this file, use the "Open
-                                            T42/Session JSON File" button to select it. The editor will populate with all the pages found in
-                                            the teletext stream.
-                                        </p>
-                                        <h2 class="h6">Open Session JSON</h2>
-                                        <p>
-                                            Open the JSON file saved from a previous session. You may notice a "Save Work" button this
-                                            section. The next point talks about what that does and what a session JSON file is.
-                                        </p>
-                                    </section>
-                                    <h2 class="h5">Save Work</h2>
-                                    <p>
-                                        You can save your progress, which include all edits, at anytime by clicking this button. A JSON file
-                                        with the extension <code>.session.json</code> will be saved to your computer. When you're ready to
-                                        work with the file again, use the same "Open" button and select the session JSON file.
-                                        <strong>Note that this is NOT the final file that will be used with the teletext viewer.</strong> To
-                                        export the final JSON, see the next point in this list.
-                                    </p>
-                                    <h2 class="h5">Export</h2>
-                                    <h2 class="h6">All pages as JSON</h2>
-                                    <p>
-                                        When you have finished making all the edits you wanted to make, click this option to genreate the
-                                        final JSON file that will be used with the teletext viewer.
-                                        <strong>
-                                            It is recommended that you also export the session JSON file for safe keeping in case you want
-                                            to go back and make additional edits to any of the pages.
-                                        </strong>
-                                        You <strong>cannot</strong> open the final JSON file, saved as <code>.final.json</code>, in the
-                                        editor.
-                                    </p>
-                                    <h2 class="h6">This page as PNG (960 x 1000)</h2>
-                                    <p>To save only the current page as a PNG file, click this option.</p>
-                                    <h2 class="h6">All pages as PNGs (ZIP)</h2>
-                                    <p>Use this option to save all pages as PNG files. These will be downloaded as a ZIP file.</p>
-                                </section>
-                                <hr aria-hidden="true" />
-                                <section id="using-the-editor">
-                                    <h2 class="h4">Using the Editor</h2>
-                                    <p>Here's a rundown on how to use the editor:</p>
-                                    <section id="additional-actions">
-                                        <h2 class="h5">Additional Actions</h2>
-                                        <h2 class="h6">Highlight missing rows</h2>
-                                        <p>
-                                            The editor will highlight empty rows missing from the final page in red. This is enabled by
-                                            default, but can be disabled if you so choose. Not adding empty rows does not affect the final
-                                            result.
-                                        </p>
-                                        <h2 class="h6">Reveal concealed text</h2>
-                                        <p>
-                                            Some pages may have hidden text that can only be revealed by pressing a "Reveal" key on a
-                                            teletext keypad, such as answers to a quiz. Enabling this option will show that concealed text.
-                                        </p>
-                                        <h2 class="h6">Treat each transmission as a subpage</h2>
-                                        <p>
-                                            The final page is a combined page made from the various versions of a specific page that were
-                                            seen in the T42. While the code accounts for pages with subpages and will display them, there
-                                            may be a couple of pages that the code claims to not have subpages, yet they actually do. This
-                                            can be verified by looking through each page version at the top of the editing viewers (more on
-                                            that later).
-                                        </p>
-                                        <p>
-                                            Use this option to separate each page, including the final versions, into their own subpage.
-                                            Choose the subpages, then click the "Separate as own subpage" button in the "Pages" section to
-                                            save those specific pages as editable subpages.
-                                        </p>
-                                        <h2 class="h6">Sort out subpages automatically</h2>
-                                        <p>
-                                            This option, enabled be default, automatically sorts subpages based on the page's subcode.
-                                            Subpages are sorted by number ("Subpage 1," "Subage 2," etc.)
-                                        </p>
-                                        <p>
-                                            The code also looks for damaged subcodes whose pages contain very similar content, fixes the
-                                            subcode, and merges that page into the correct subpage (or page). For example, for subpages, say
-                                            P118 has 2 subpages (P118/0001 and P118/0002). However, damaged headers cause there to be a
-                                            third subpage (P118/0701) that contains the same content (albeit less readable) from subpage 1
-                                            (P118/0001). The code fixes the damaged header and chooses which subpage to merge the data into
-                                            based on the content on the page. While this works as expected, some headers may be too damaged
-                                            or content too garbled, so the code will still output pages with incorrect subcodes (); these
-                                            can be removed.
-                                        </p>
-                                    </section>
-                                    <hr aria-hidden="true" />
-                                    <section id="transmitted-versions">
-                                        <h2 class="h5">Transmitted Versions</h2>
-                                        <p>
-                                            To visually see the different versions of each page you're editing, use the provided image
-                                            gallery. Clicking on a page version will show it in the comparison viewer.
-                                        </p>
-                                        <p>
-                                            <i class="bi bi-info-circle-fill"></i> <strong>NOTE</strong>: Click on a page in the "Pages"
-                                            section first, then click on the various page versions in the "Transmitted Versions" gallery to
-                                            apply edits to the page you initially clicked on.
-                                        </p>
-                                    </section>
-                                    <hr aria-hidden="true" />
-                                    <section id="pages">
-                                        <h2 class="h5">Pages</h2>
-                                        <ol>
-                                            <li>You can filter pages by page numbers (e.g., 110).</li>
-                                            <li>
-                                                All pages and subpages (if applicable) will be displayed in a list. Click on a page to view
-                                                it.
-                                            </li>
-                                            <li>
-                                                To view all page versions (and subpages for a certain page number), enable the "Treat each
-                                                transmission as a subpage". The list will update and allow you to select each individual
-                                                version. Refer to the article <a href="">above</a> for more information.
-                                            </li>
-                                        </ol>
-                                        <h2 class="h6">Managing Pages</h2>
-                                        <p>Use the options in this section to to modify the various pages in the teletext stream.</p>
-                                        <ol>
-                                            <li><strong>Remove from list</strong>: Remove the selected page from the final list.</li>
-                                            <li>
-                                                <strong>Remove checked</strong>: Removed only the pages whose checkboxes have been checked.
-                                            </li>
-                                            <li>
-                                                <strong>Separate page as own subpage</strong>: Save the current page as a subpage. To save
-                                                multiple pages, check the checkboxes for each page.
-                                                <strong
-                                                    >This is mainly used when the "Treat each transmission as a subpage" switch is
-                                                    enabled.</strong
-                                                >
-                                            </li>
-                                            <li>
-                                                <strong>Restore last removed</strong>: Restores the previously removed page. Click again to
-                                                go back another step.
-                                            </li>
-                                            <li><strong>Restore all removed</strong>: Brings back every removed page at once.</li>
-                                        </ol>
-                                    </section>
-                                    <hr aria-hidden="true" />
-                                    <section id="cursor">
-                                        <h2 class="h4">Cursor</h2>
-                                        <ol>
-                                            <li>
-                                                This section shows the current position of the cursor and the value of the selected byte.
-                                            </li>
-                                            <li>
-                                                You can update the byte's value by typing it into the input field, then clicking "Update".
-                                            </li>
-                                        </ol>
-                                    </section>
-                                    <hr aria-hidden="true" />
-                                    <section id="viewers">
-                                        <h2 class="h4">Teletext Page Viewers</h2>
-                                        <h2 class="h5">Teletext Comparison Viewer</h2>
-                                        <ol>
-                                            <li>
-                                                <strong>Final page (editable)</strong>: This is the editable page where characters can be
-                                                added or deleted.
-                                            </li>
-                                            <li>
-                                                To add text characters, just type them. You can also use the "Character Map" section at the
-                                                bottom.
-                                            </li>
-                                            <li>To add mosaics, refer to the "Character Map" <a href="">article</a>.</li>
-                                            <li>
-                                                <strong>Compared version</strong>: This is the page you're comparing the final version to.
-                                            </li>
-                                            <li>
-                                                Content from this comparison page can be copied and pasted into the final page. You can also
-                                                copy and paste characters from within the final page display.
-                                            </li>
-                                        </ol>
-                                        <p>
-                                            To edit information in the editor window, put the cursor where you want it, then begin typing or
-                                            inserting characters. Keyboard commands are supported. A list is below:
-                                        </p>
-                                        <table class="table table-bordered">
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col">Keys</th>
-                                                    <th scope="col">Page Window</th>
-                                                    <th scope="col">Function</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <td>Arrow keys</td>
-                                                    <td>Final page</td>
-                                                    <td>Move the cursor</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Arrow keys / Shift + arrows</td>
-                                                    <td>Comparison view</td>
-                                                    <td>Move / Extend the selection</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Ctrl/&#8984; + C</td>
-                                                    <td>Comparison view</td>
-                                                    <td>Copy the selection</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Ctrl/&#8984; + A</td>
-                                                    <td>Comparison view</td>
-                                                    <td>Select the whole page</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Esc</td>
-                                                    <td>Comparison view</td>
-                                                    <td>Clear the selection</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Ctrl/&#8984; + V</td>
-                                                    <td>Final page</td>
-                                                    <td>Paste at cursor position</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Shift + Ctrl/&#8984; + V</td>
-                                                    <td>Final page</td>
-                                                    <td>Paste at the same position</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Ctrl/&#8984; + Z</td>
-                                                    <td>Final page</td>
-                                                    <td>Undo</td>
-                                                </tr>
-                                                <tr>
-                                                    <td>Backspace/Delete (macOS)</td>
-                                                    <td>Final page</td>
-                                                    <td>Clear character before the cursor</td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                        <p>There are also buttons below the viewer that perform the same copy/paste functions.</p>
-                                        <hr aria-hidden="true" />
-                                        <h2 class="h5">Editor Color Codes</h2>
-                                        <p>
-                                            Both viewers make uses of a few colors to note changes between the final edited page and the
-                                            page used for comparison. The comparison viewer is the priamry viewer to pay attention to.
-                                            Here's what each color means:
-                                        </p>
-                                        <ol>
-                                            <li>
-                                                <strong>Red (solid rectangle)</strong>: The row seen in the final page is missing from this
-                                                version of the page. Refer to the "Highlight missing rows" <a href="">article</a> for more
-                                                information.
-                                            </li>
-                                            <li>
-                                                <strong>Green (outline)</strong>: A compared version of the page has data in a row that the
-                                                final page is missing; this is likely data missing needed for the final page.
-                                            </li>
-                                            <li>
-                                                <strong>Yellow (outline)</strong>: Both page versions have data in this row, but the data in
-                                                the comparison row differs; compare both rows and consider whether the final page needs
-                                                updated.
-                                            </li>
-                                        </ol>
-                                    </section>
-                                    <hr aria-hidden="true" />
-                                    <section id="row-comparison">
-                                        <h2 class="h4">Row Comparison</h2>
-                                        <p>
-                                            This shows any different, missing, or new rows that are not present in the final page, but are
-                                            present in the comparison page. To only insert one row, click the "Use this row" button. To
-                                            insert all missing rows, click the "Fill all missing rows" button.
-                                        </p>
-                                    </section>
-                                    <hr aria-hidden="true" />
-                                    <section id="page">
-                                        <h2 class="h4">Page</h2>
-                                        <h2 class="h5">Number / Subcode</h2>
-                                        <p>This shows the current page's number and subcode. This cannot be edited.</p>
-                                        <h2 class="h5">Character Map</h2>
-                                        <p>
-                                            This shows all current available characters in the font. "Text" characters are shown by default.
-                                            To insert mosaic characters, click the "Mosaic" option.
-                                        </p>
-                                        <h2 class="h5">Color Codes</h2>
-                                        <p>
-                                            To change the text color, click on the icon (shown as a capital "A") above the color square.
-                                            Place the cursor <strong>before</strong> where you want to change the text color. To change the
-                                            color of a mosaic character, click on the color square.
-                                        </p>
-                                        <p>
-                                            To change a row's background color, put the cursor at the beginning of the row you want to
-                                            change (column 1), then click on one of the text color icons to insert the color code. This will
-                                            change the color of the entire row and keep the current color of the text inside the row. To add
-                                            a new row, put the cursor in column 1, insert a text color code, then click the "New" button to
-                                            insert a new row with that color. To insert a black row, do the same steps, but click the
-                                            "Black" button instead.
-                                        </p>
-                                    </section>
-                                </section>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                            </div>
-                        </div>
+                    <div class="drawer-header">
+                        <h2 class="drawer-title h2" id="teletextEditorGuideLabel">Using the WST Editor</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                     </div>
-                </div>
+                    <div class="drawer-body">
+                        <p>
+                            Welcome to the WST Teletext Editor. This guide will help teach you how to use this editor to clean up teletext
+                            pages.
+                        </p>
+                        <hr aria-hidden="true" />
+                        <section id="getting-started">
+                            <h2 class="h3 fg-primary">Getting Started</h2>
+                            <p>
+                                To get started, you must first convert your T34 NTSC WST file to a T42 PAL WST file. The code use for this
+                                editor is based on an existing teletext editor used for the Teletext Archive website; the GitHub repository
+                                is <a href="https://github.com/grim-fandango/teletext-recovery-editor">here</a>. To convert your T34 to T32,
+                                simply use the C# (C-Sharp) script found
+                                <a href="https://github.com/TVTA-YT/NTSC-WST-Teletext-Resources/releases">here</a>. If you want to save your
+                                work for later editing, click the "Save Work" file. A JSON file will be exported and saved. To continue
+                                where you left off, simply import that JSON file into the editor.
+                            </p>
+                        </section>
+                        <hr aria-hidden="true" />
+                        <section id="actions">
+                            <h2 class="h3 fg-primary">Actions</h2>
+                            <section id="open-t42_open-session-json">
+                                <h2 class="h4">Open T42/Session JSON File</h2>
+                                <h2 class="h5">Open T42</h2>
+                                <p>
+                                    After the conversion, a new T42 file will be produced. When you have this file, use the "Open
+                                    T42/Session JSON File" button to select it. The editor will populate with all the pages found in the
+                                    teletext stream.
+                                </p>
+                                <h2 class="h4">Open Session JSON</h2>
+                                <p>
+                                    Open the JSON file saved from a previous session. You may notice a "Save Work" button this section. The
+                                    next point talks about what that does and what a session JSON file is.
+                                </p>
+                            </section>
+                            <h2 class="h4">Save Work</h2>
+                            <p>
+                                You can save your progress, which include all edits, at anytime by clicking this button. A JSON file with
+                                the extension <code>.session.json</code> will be saved to your computer. When you're ready to work with the
+                                file again, use the same "Open" button and select the session JSON file.
+                                <strong>Note that this is NOT the final file that will be used with the teletext viewer.</strong> To export
+                                the final JSON, see the next point in this list.
+                            </p>
+                            <h2 class="h4">Export</h2>
+                            <h2 class="h5">All pages as JSON</h2>
+                            <p>
+                                When you have finished making all the edits you wanted to make, click this option to genreate the final JSON
+                                file that will be used with the teletext viewer.
+                                <strong>
+                                    It is recommended that you also export the session JSON file for safe keeping in case you want to go
+                                    back and make additional edits to any of the pages.
+                                </strong>
+                                You <strong>cannot</strong> open the final JSON file, saved as <code>.final.json</code>, in the editor.
+                            </p>
+                            <h2 class="h5">This page as PNG (960 x 1000)</h2>
+                            <p>To save only the current page as a PNG file, click this option.</p>
+                            <h2 class="h5">All pages as PNGs (ZIP)</h2>
+                            <p>Use this option to save all pages as PNG files. These will be downloaded as a ZIP file.</p>
+                        </section>
+                        <hr aria-hidden="true" />
+                        <section id="using-the-editor">
+                            <h2 class="h3 fg-primary">Using the Editor</h2>
+                            <p>Here's a rundown on how to use the editor:</p>
+                            <section id="additional-actions">
+                                <h2 class="h4">Additional Actions</h2>
+                                <h2 class="h5">Highlight missing rows</h2>
+                                <p>
+                                    The editor will highlight empty rows missing from the final page in red. This is enabled by default, but
+                                    can be disabled if you so choose. Not adding empty rows does not affect the final result.
+                                </p>
+                                <h2 class="h5">Reveal concealed text</h2>
+                                <p>
+                                    Some pages may have hidden text that can only be revealed by pressing a "Reveal" key on a teletext
+                                    keypad, such as answers to a quiz. Enabling this option will show that concealed text.
+                                </p>
+                                <h2 class="h5">Treat each transmission as a subpage</h2>
+                                <p>
+                                    The final page is a combined page made from the various versions of a specific page that were seen in
+                                    the T42. While the code accounts for pages with subpages and will display them, there may be a couple of
+                                    pages that the code claims to not have subpages, yet they actually do. This can be verified by looking
+                                    through each page version at the top of the editing viewers (more on that later).
+                                </p>
+                                <p>
+                                    Use this option to separate each page, including the final versions, into their own subpage. Choose the
+                                    subpages, then click the "Separate as own subpage" button in the "Pages" section to save those specific
+                                    pages as editable subpages.
+                                </p>
+                                <h2 class="h5">Sort out subpages automatically</h2>
+                                <p>
+                                    This option, enabled be default, automatically sorts subpages based on the page's subcode. Subpages are
+                                    sorted by number ("Subpage 1," "Subage 2," etc.)
+                                </p>
+                                <p>
+                                    The code also looks for damaged subcodes whose pages contain very similar content, fixes the subcode,
+                                    and merges that page into the correct subpage (or page). For example, for subpages, say P118 has 2
+                                    subpages (P118/0001 and P118/0002). However, damaged headers cause there to be a third subpage
+                                    (P118/0701) that contains the same content (albeit less readable) from subpage 1 (P118/0001). The code
+                                    fixes the damaged header and chooses which subpage to merge the data into based on the content on the
+                                    page. While this works as expected, some headers may be too damaged or content too garbled, so the code
+                                    will still output pages with incorrect subcodes (); these can be removed.
+                                </p>
+                            </section>
+                            <hr aria-hidden="true" />
+                            <section id="transmitted-versions">
+                                <h2 class="h5">Transmitted Versions</h2>
+                                <p>
+                                    To visually see the different versions of each page you're editing, use the provided image gallery.
+                                    Clicking on a page version will show it in the comparison viewer.
+                                </p>
+                                <p>
+                                    <i class="bi bi-info-circle-fill"></i> <strong>NOTE</strong>: Click on a page in the "Pages" section
+                                    first, then click on the various page versions in the "Transmitted Versions" gallery to apply edits to
+                                    the page you initially clicked on.
+                                </p>
+                            </section>
+                            <hr aria-hidden="true" />
+                            <section id="pages">
+                                <h2 class="h5">Pages</h2>
+                                <ol>
+                                    <li>You can filter pages by page numbers (e.g., 110).</li>
+                                    <li>All pages and subpages (if applicable) will be displayed in a list. Click on a page to view it.</li>
+                                    <li>
+                                        To view all page versions (and subpages for a certain page number), enable the "Treat each
+                                        transmission as a subpage". The list will update and allow you to select each individual version.
+                                        Refer to the article <a href="">above</a> for more information.
+                                    </li>
+                                </ol>
+                                <h2 class="h6">Managing Pages</h2>
+                                <p>Use the options in this section to to modify the various pages in the teletext stream.</p>
+                                <ol>
+                                    <li><strong>Remove from list</strong>: Remove the selected page from the final list.</li>
+                                    <li><strong>Remove checked</strong>: Removed only the pages whose checkboxes have been checked.</li>
+                                    <li>
+                                        <strong>Separate page as own subpage</strong>: Save the current page as a subpage. To save multiple
+                                        pages, check the checkboxes for each page.
+                                        <strong
+                                            >This is mainly used when the "Treat each transmission as a subpage" switch is enabled.</strong
+                                        >
+                                    </li>
+                                    <li>
+                                        <strong>Restore last removed</strong>: Restores the previously removed page. Click again to go back
+                                        another step.
+                                    </li>
+                                    <li><strong>Restore all removed</strong>: Brings back every removed page at once.</li>
+                                </ol>
+                            </section>
+                            <hr aria-hidden="true" />
+                            <section id="cursor">
+                                <h2 class="h3 fg-primary">Cursor</h2>
+                                <ol>
+                                    <li>This section shows the current position of the cursor and the value of the selected byte.</li>
+                                    <li>You can update the byte's value by typing it into the input field, then clicking "Update".</li>
+                                </ol>
+                            </section>
+                            <hr aria-hidden="true" />
+                            <section id="viewers">
+                                <h2 class="h3 fg-primary">Teletext Page Viewers</h2>
+                                <h2 class="h4">Teletext Comparison Viewer</h2>
+                                <ol>
+                                    <li>
+                                        <strong>Final page (editable)</strong>: This is the editable page where characters can be added or
+                                        deleted.
+                                    </li>
+                                    <li>
+                                        To add text characters, just type them. You can also use the "Character Map" section at the bottom.
+                                    </li>
+                                    <li>To add mosaics, refer to the "Character Map" <a href="">article</a>.</li>
+                                    <li><strong>Compared version</strong>: This is the page you're comparing the final version to.</li>
+                                    <li>
+                                        Content from this comparison page can be copied and pasted into the final page. You can also copy
+                                        and paste characters from within the final page display.
+                                    </li>
+                                </ol>
+                                <p>
+                                    To edit information in the editor window, put the cursor where you want it, then begin typing or
+                                    inserting characters. Keyboard commands are supported. A list is below:
+                                </p>
+                                <table class="table table-bordered">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Keys</th>
+                                            <th scope="col">Page Window</th>
+                                            <th scope="col">Function</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Arrow keys</td>
+                                            <td>Final page</td>
+                                            <td>Move the cursor</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Arrow keys / Shift + arrows</td>
+                                            <td>Comparison view</td>
+                                            <td>Move / Extend the selection</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ctrl/&#8984; + C</td>
+                                            <td>Comparison view</td>
+                                            <td>Copy the selection</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ctrl/&#8984; + A</td>
+                                            <td>Comparison view</td>
+                                            <td>Select the whole page</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Esc</td>
+                                            <td>Comparison view</td>
+                                            <td>Clear the selection</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ctrl/&#8984; + V</td>
+                                            <td>Final page</td>
+                                            <td>Paste at cursor position</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Shift + Ctrl/&#8984; + V</td>
+                                            <td>Final page</td>
+                                            <td>Paste at the same position</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Ctrl/&#8984; + Z</td>
+                                            <td>Final page</td>
+                                            <td>Undo</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Backspace/Delete (macOS)</td>
+                                            <td>Final page</td>
+                                            <td>Clear character before the cursor</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <p>There are also buttons below the viewer that perform the same copy/paste functions.</p>
+                                <hr aria-hidden="true" />
+                                <h2 class="h4">Editor Color Codes</h2>
+                                <p>
+                                    Both viewers make uses of a few colors to note changes between the final edited page and the page used
+                                    for comparison. The comparison viewer is the priamry viewer to pay attention to. Here's what each color
+                                    means:
+                                </p>
+                                <ol>
+                                    <li>
+                                        <strong>Red (solid rectangle)</strong>: The row seen in the final page is missing from this version
+                                        of the page. Refer to the "Highlight missing rows" <a href="">article</a> for more information.
+                                    </li>
+                                    <li>
+                                        <strong>Green (outline)</strong>: A compared version of the page has data in a row that the final
+                                        page is missing; this is likely data missing needed for the final page.
+                                    </li>
+                                    <li>
+                                        <strong>Yellow (outline)</strong>: Both page versions have data in this row, but the data in the
+                                        comparison row differs; compare both rows and consider whether the final page needs updated.
+                                    </li>
+                                </ol>
+                            </section>
+                            <hr aria-hidden="true" />
+                            <section id="row-comparison">
+                                <h2 class="h3 fg-primary">Row Comparison</h2>
+                                <p>
+                                    This shows any different, missing, or new rows that are not present in the final page, but are present
+                                    in the comparison page. To only insert one row, click the "Use this row" button. To insert all missing
+                                    rows, click the "Fill all missing rows" button.
+                                </p>
+                            </section>
+                            <hr aria-hidden="true" />
+                            <section id="page">
+                                <h2 class="h3 fg-primary">Page</h2>
+                                <h2 class="h4">Number / Subcode</h2>
+                                <p>This shows the current page's number and subcode. This cannot be edited.</p>
+                                <h2 class="h4">Character Map</h2>
+                                <p>
+                                    This shows all current available characters in the font. "Text" characters are shown by default. To
+                                    insert mosaic characters, click the "Mosaic" option.
+                                </p>
+                                <h2 class="h4">Color Codes</h2>
+                                <p>
+                                    To change the text color, click on the icon (shown as a capital "A") above the color square. Place the
+                                    cursor <strong>before</strong> where you want to change the text color. To change the color of a mosaic
+                                    character, click on the color square.
+                                </p>
+                                <p>
+                                    To change a row's background color, put the cursor at the beginning of the row you want to change
+                                    (column 1), then click on one of the text color icons to insert the color code. This will change the
+                                    color of the entire row and keep the current color of the text inside the row. To add a new row, put the
+                                    cursor in column 1, insert a text color code, then click the "New" button to insert a new row with that
+                                    color. To insert a black row, do the same steps, but click the "Black" button instead.
+                                </p>
+                            </section>
+                        </section>
+                    </div>
+                </dialog>
             </div>
             <!-- * EDITOR* -->
-            <div class="container-fluid px-3 px-xl-4 pb-4" id="teletext-editor">
+            <div class="container-fluid px-3 xl:px-4 pb-4" id="teletext-editor">
                 <h2 class="text-center">Actions</h2>
                 <div
-                    class="d-flex flex-wrap align-items-center justify-content-center gap-5 mb-3 pt-3 pb-3 border rounded-4"
+                    class="d-flex flex-wrap align-items-center justify-content-center gap-6 mb-3 pt-6 pb-6 border rounded-4"
                     style="border: 1px solid #0019ff !important"
                     role="toolbar"
                     aria-label="Editor tools"
@@ -549,38 +521,22 @@
                     <button type="button" class="btn btn-sm" data-action="save-session" style="background-color: #e882ff; color: #000">
                         <i class="bi bi-save" aria-hidden="true"></i> Save Work
                     </button>
-                    <div class="dropdown">
-                        <button
-                            type="button"
-                            class="btn btn-sm dropdown-toggle"
-                            data-bs-toggle="dropdown"
-                            aria-expanded="false"
-                            style="background-color: #6373ff; color: #fff"
-                        >
-                            <i class="bi bi-download" aria-hidden="true"></i> Export
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li>
-                                <button type="button" class="dropdown-item" data-action="export-all-json">All pages as JSON</button>
-                            </li>
-                            <li>
-                                <button type="button" class="dropdown-item" data-action="export-t34">Export as T34 (NTSC)</button>
-                            </li>
-                            <li>
-                                <button type="button" class="dropdown-item" data-action="export-t42">Export as T42 (PAL)</button>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider" />
-                            </li>
-                            <li>
-                                <button type="button" class="dropdown-item" data-action="export-png">
-                                    This page as PNG (960 &times; 1000)
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" class="dropdown-item" data-action="export-all-png">All pages as PNGs (.zip)</button>
-                            </li>
-                        </ul>
+                    <button
+                        type="button"
+                        class="btn btn-sm"
+                        data-bs-toggle="menu"
+                        aria-expanded="false"
+                        style="background-color: #6373ff; color: #fff"
+                    >
+                        <i class="bi bi-download" aria-hidden="true"></i> Export <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="menu">
+                        <button type="button" class="menu-item" data-action="export-all-json">All pages as JSON</button>
+                        <button type="button" class="menu-item" data-action="export-t34">Export as T34 (NTSC)</button>
+                        <button type="button" class="menu-item" data-action="export-t42">Export as T42 (PAL)</button>
+                        <hr class="menu-divider" />
+                        <button type="button" class="menu-item" data-action="export-png">This page as PNG (960 &times; 1000)</button>
+                        <button type="button" class="menu-item" data-action="export-all-png">All pages as PNGs (.zip)</button>
                     </div>
                     <button type="button" class="btn btn-sm" data-action="rebuild" style="background-color: #0019ff; color: #fff">
                         <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Rebuild Final Page
@@ -589,31 +545,43 @@
                 <section class="pt-4" id="additional-actions-section">
                     <h2 class="text-center">Additional Actions</h2>
                     <div
-                        class="d-flex flex-wrap align-items-center justify-content-center gap-5 mb-3 pt-3 pb-3 border rounded-4"
+                        class="d-flex flex-wrap align-items-center justify-content-center gap-12 mb-6 pt-6 pb-6 border rounded-4"
                         style="border: 1px solid #0019ff !important"
                     >
-                        <div class="form-check form-switch ms-lg-2 mb-0">
-                            <input type="checkbox" class="form-check-input" id="optMissing" role="switch" />
+                        <div class="form-field">
+                            <div class="switch ms-lg-2 mb-0">
+                                <input type="checkbox" class="form-check-input" id="optMissing" role="switch" />
+                            </div>
                             <label for="optMissing" class="form-check-label small">Highlight missing rows</label>
                         </div>
-                        <div class="form-check form-switch ms-lg-2 mb-0">
-                            <input type="checkbox" class="form-check-input" id="optControlCodes" role="switch" checked />
+                        <div class="form-field">
+                            <div class="switch ms-lg-2 mb-0">
+                                <input type="checkbox" class="form-check-input" id="optControlCodes" role="switch" checked />
+                            </div>
                             <label for="optControlCodes" class="form-check-label small">Show control codes</label>
                         </div>
-                        <div class="form-check form-switch mb-0">
-                            <input type="checkbox" class="form-check-input" id="optSpelling" role="switch" checked />
+                        <div class="form-field">
+                            <div class="switch mb-0">
+                                <input type="checkbox" class="form-check-input" id="optSpelling" role="switch" checked />
+                            </div>
                             <label for="optSpelling" class="form-check-label small">Check spelling</label>
                         </div>
-                        <div class="form-check form-switch mb-0">
-                            <input type="checkbox" class="form-check-input" id="optReveal" role="switch" />
+                        <div class="form-field">
+                            <div class="switch mb-0">
+                                <input type="checkbox" class="form-check-input" id="optReveal" role="switch" />
+                            </div>
                             <label for="optReveal" class="form-check-label small">Reveal concealed text</label>
                         </div>
-                        <div class="form-check form-switch mb-0">
-                            <input type="checkbox" class="form-check-input" id="optSplit" role="switch" />
+                        <div class="form-field">
+                            <div class="switch mb-0">
+                                <input type="checkbox" class="form-check-input" id="optSplit" role="switch" />
+                            </div>
                             <label for="optSplit" class="form-check-label small">Treat each transmission as a subpage</label>
                         </div>
-                        <div class="form-check form-switch mb-0">
-                            <input type="checkbox" class="form-check-input" id="optGroup" role="switch" checked />
+                        <div class="form-field">
+                            <div class="switch mb-0">
+                                <input type="checkbox" class="form-check-input" id="optGroup" role="switch" checked />
+                            </div>
                             <label for="optGroup" class="form-check-label small">Sort out subpages automatically</label>
                         </div>
                     </div>
@@ -652,7 +620,7 @@
                                 <div class="d-flex flex-wrap gap-2 mt-2">
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         id="remove-from-list"
                                         data-action="remove-page"
                                         style="background-color: #fff800; color: #000"
@@ -661,7 +629,7 @@
                                     </button>
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         id="removeCheckedButton"
                                         data-action="remove-checked"
                                         style="background-color: #fff800; color: #000"
@@ -678,7 +646,7 @@
                                 <div class="d-flex flex-wrap gap-2 mt-2">
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         id="separate-subpage"
                                         data-action="separate-transmission"
                                         style="background-color: #d388ff; color: #000"
@@ -687,7 +655,7 @@
                                     </button>
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         id="rejoin"
                                         data-action="rejoin-transmission"
                                         style="background-color: #d388ff; color: #000"
@@ -700,7 +668,7 @@
                                 <div class="d-flex flex-wrap gap-2 mt-2">
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         id="restore-last-removed"
                                         data-action="restore-pages"
                                         style="background-color: #ff54b5; color: #000"
@@ -709,7 +677,7 @@
                                     </button>
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         id="restore-all-removed"
                                         data-action="restore-all-pages"
                                         style="background-color: #ff54b5; color: #000"
@@ -722,7 +690,7 @@
                                 <div class="d-flex mt-2">
                                     <button
                                         type="button"
-                                        class="btn btn-sm w-100"
+                                        class="btn btn-solid btn-sm w-100"
                                         data-action="unscramble-sportscreen"
                                         style="background-color: #00edae; color: #000"
                                     >
@@ -807,7 +775,7 @@
                                         <div class="d-flex flex-wrap gap-2 mt-2">
                                             <button
                                                 type="button"
-                                                class="btn btn-sm w-100"
+                                                class="btn btn-solid btn-sm w-100"
                                                 id="copy-selection"
                                                 data-action="copy"
                                                 style="background-color: #88bfff; color: #000"
@@ -816,7 +784,7 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                class="btn btn-sm w-100"
+                                                class="btn btn-solid btn-sm w-100"
                                                 data-action="paste-cursor"
                                                 style="background-color: #8effe8; color: #000"
                                             >
@@ -824,7 +792,7 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                class="btn btn-sm w-100"
+                                                class="btn btn-solid btn-sm w-100"
                                                 data-action="paste-same"
                                                 style="background-color: #88ff90; color: #000"
                                             >
@@ -832,14 +800,14 @@
                                             </button>
                                             <button
                                                 type="button"
-                                                class="btn btn-sm w-100"
+                                                class="btn btn-solid btn-sm w-100"
                                                 data-action="undo"
                                                 style="background-color: #ff8888; color: #000"
                                             >
                                                 Undo
                                             </button>
                                             <button
-                                                class="btn btn-sm w-100"
+                                                class="btn btn-solid btn-sm w-100"
                                                 data-action="fill-missing"
                                                 style="background-color: #9c88ff; color: #000"
                                             >
@@ -886,50 +854,42 @@
                         </aside>
                     </div>
                 </div>
-            </div>
-            <!-- Floating theme button, bottom-right -->
+                <!-- Floating theme button, bottom-right -->
+                <button
+                    id="themeFab"
+                    type="button"
+                    class="btn-outline theme-secondary rounded-circle shadow"
+                    style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
+                    data-bs-toggle="drawer"
+                    data-bs-target="#themeDrawer"
+                    aria-controls="themeDrawer"
+                    title="Theme"
+                >
+                    <span class="theme-icon">
+                        <i class="bi bi-circle-half"></i>
+                    </span>
+                </button>
 
-            <button
-                id="themeFab"
-                type="button"
-                class="btn btn-outline-secondary rounded-circle shadow"
-                style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; z-index: 1050"
-                data-bs-toggle="offcanvas"
-                data-bs-target="#themeOffcanvas"
-                aria-controls="themeOffcanvas"
-                title="Theme"
-            >
-                <span class="theme-icon">
-                    <i class="bi bi-circle-half"></i>
-                </span>
-            </button>
-
-            <!-- Offcanvas panel -->
-            <div
-                class="offcanvas offcanvas-end"
-                tabindex="-1"
-                id="themeOffcanvas"
-                aria-labelledby="themeOffcanvasLabel"
-                role="dialog"
-                style="width: 260px"
-            >
-                <div class="offcanvas-header">
-                    <span class="offcanvas-title" id="themeOffcanvasLabel">Theme</span>
-                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-                </div>
-                <div class="offcanvas-body">
-                    <div class="d-grid gap-2">
-                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="light">
-                            <i class="bi bi-brightness-high-fill"></i> Light
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="dark">
-                            <i class="bi bi-moon-fill"></i> Dark
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary theme-choice text-start" data-theme="auto">
-                            <i class="bi bi-display-fill"></i> Match system
-                        </button>
+                <!-- Offcanvas panel -->
+                <dialog class="drawer drawer-end" id="themeDrawer" aria-labelledby="themeDrawerLabel">
+                    <div class="drawer-header">
+                        <h2 class="drawer-title fs-lg" id="themeDrawerLabel">Theme</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
                     </div>
-                </div>
+                    <div class="drawer-body">
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="light">
+                                <i class="bi bi-brightness-high-fill"></i> Light
+                            </button>
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="dark">
+                                <i class="bi bi-moon-fill"></i> Dark
+                            </button>
+                            <button type="button" class="btn-outline theme-secondary theme-choice text-start" data-theme="auto">
+                                <i class="bi bi-display-fill"></i> Match system
+                            </button>
+                        </div>
+                    </div>
+                </dialog>
             </div>
         </main>
         <footer class="end-footer text-center">

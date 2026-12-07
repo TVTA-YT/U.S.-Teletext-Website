@@ -11,17 +11,8 @@
     // Images named like "100_0000_v3" (page_subcode_vVersion)
     const UNDERSCORE_PATTERN = /^(\d{3})_([0-9A-F]{4})(?:_v(\d+))?$/i;
 
-    // Load 30 thumbnail images per requests
-    const IMAGES_PER_LOAD = 30;
-
     // Timeout time: 10 seconds
     const SLOW_LOAD_TIMEOUT_MS = 10000;
-
-    // Load up to 6 thumbnails at a time (images now come from R2, so the old archive.org throttle isn't needed)
-    const THUMBNAIL_CONCURRENCY_LIMIT = 6;
-
-    // No forced gap between thumbnail requests
-    const THUMBNAIL_REQUEST_DELAY_MS = 0;
 
     // If an image fails to load, wait 1 second before retrying
     const RETRY_DELAY_MS = 1000;
@@ -35,62 +26,11 @@
     // When swiping on mobile, show next image once 50px has been reached
     const FS_SWIPE_THRESHOLD = 50;
 
-    let activeThumbnailLoads = 0;
-    const thumbnailLoadQueue = [];
-    let nextThumbnailRequestTime = 0;
-    let thumbnailQueueTimer = null;
     let slowLoadTimeoutId = null;
     let mainImageRetryTimer = null;
 
-
-    // Put thumbnails in a queue before loading
-    function enqueueThumbnailLoad(img, src) {
-        thumbnailLoadQueue.push({ img, src });
-        pumpThumbnailQueue();
-    }
-
-    // Schedule another attempt to load the thumbnail again after a delay
-    function scheduleThumbnailQueuePump(delay) {
-        if (thumbnailQueueTimer !== null) {
-            return;
-        }
-
-        thumbnailQueueTimer = setTimeout(
-            () => {
-                thumbnailQueueTimer = null;
-                pumpThumbnailQueue();
-            },
-            Math.max(0, delay),
-        );
-    }
-
-    // Start requiting the thumbnail
-    function pumpThumbnailQueue() {
-        if (activeThumbnailLoads >= THUMBNAIL_CONCURRENCY_LIMIT) {
-            return;
-        }
-        if (thumbnailLoadQueue.length === 0) {
-            return;
-        }
-
-        const now = Date.now();
-
-        if (now < nextThumbnailRequestTime) {
-            scheduleThumbnailQueuePump(nextThumbnailRequestTime - now);
-            return;
-        }
-
-        const job = thumbnailLoadQueue.shift();
-        activeThumbnailLoads++;
-        job.img.src = job.src;
-        nextThumbnailRequestTime = Date.now() + THUMBNAIL_REQUEST_DELAY_MS;
-    }
-
-    // When the current thumbnail finishes loading, start loading another one
-    function onThumbnailLoadSettled() {
-        activeThumbnailLoads = Math.max(0, activeThumbnailLoads - 1);
-        pumpThumbnailQueue();
-    }
+    // Respect the reduced motion setting when scrolling the filmstrip
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const els = {
         sampleTitle: document.getElementById("sample-title"),
@@ -102,23 +42,20 @@
         pageCount: document.getElementById("page-count"),
         spinner: document.getElementById("spinner"),
         actualPageNumber: document.getElementById("actual-page-number"),
-        prevBtn: document.getElementById("previous-image"),
-        nextBtn: document.getElementById("next-image"),
         gotoForm: document.getElementById("page-form-input"),
         gotoInput: document.getElementById("input-number"),
         gotoError: document.getElementById("page-form-error"),
         loading: document.getElementById("loading"),
         loadError: document.getElementById("loading-error"),
         gallery: document.getElementById("teletext-image-gallery"),
-        thumbnailGallery: document.getElementById("teletext-image-gallery-grid"),
+        thumbnailGallery: document.getElementById("filmstrip"),
+        thumbnailList: document.getElementById("filmstrip-list"),
         imageLoadAlert: document.getElementById("image-load-alert"),
         imageFallback: document.getElementById("image-fallback"),
-        loadMoreBtn: document.getElementById("load-more-images"),
     };
 
     let frames = [];
     let currentIndex = 0;
-    let visibleFrameCount = 0;
     let streamId = null;
     let sampleTitle = "";
 
@@ -130,7 +67,7 @@
         if (!els.imageLoadAlert) {
             const alertEl = document.createElement("div");
             alertEl.id = "image-load-alert";
-            alertEl.className = "alert alert-warning small text-center d-none";
+            alertEl.className = "alert theme-warning small text-center d-none";
             alertEl.setAttribute("role", "alert");
             positionedWrapper.parentNode.insertBefore(alertEl, positionedWrapper);
             els.imageLoadAlert = alertEl;
@@ -220,19 +157,6 @@
         if (els.thumbnailGallery) {
             els.thumbnailGallery.hidden = false;
         }
-    }
-
-    // Get the height of the navbar
-    /*
-    * This is here because when a user clicks on an image in the image gallery,
-    * the page will scroll back to the top to show the primary image viewer.
-    *
-    * When the page scrolls to the top, the sample title should still be visible
-    * and not covered by the navbar.
-    */
-    function getStickyNavbarHeight() {
-        const navbar = document.querySelector(".navbar.fixed-top");
-        return navbar ? navbar.offsetHeight : 0;
     }
 
     // Read URL parameters
@@ -420,159 +344,99 @@
         }
     }
 
-    // Show or hide the "Load X more images" button depending on how many images are left to load
-    function updateLoadMoreButton() {
-        if (!els.loadMoreBtn) {
-            return;
-        }
+    // ! Filmstrip of every page, in a horizontally scrolling strip below the main image
 
-        if (!visibleFrameCount) {
-            els.loadMoreBtn.classList.add("d-none");
-            return;
-        }
-
-        const remaining = frames.length - visibleFrameCount;
-
-        if (remaining <= 0) {
-            els.loadMoreBtn.classList.add("d-none");
-            return;
-        }
-
-        const amountToLoad = Math.min(IMAGES_PER_LOAD, remaining);
-        els.loadMoreBtn.textContent = `Load ${amountToLoad} more image${amountToLoad === 1 ? "" : "s"}`;
-        els.loadMoreBtn.classList.remove("d-none");
-    }
-
-    let thumbnailRow = null;
-
-    // Build each thumbnail image one at a time
+    // Build one thumbnail button for the filmstrip
     function buildThumbnailElement(frame, i) {
-        const col = document.createElement("div");
-        col.className = "col-2 p-2";
+        const item = document.createElement("li");
+
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "thumbnail-button p-0 border-0 bg-transparent w-100";
+        btn.className = "filmstrip-thumb";
         btn.dataset.index = String(i);
-        btn.setAttribute("aria-label", "Go to page " + frame.displayNumber);
-        btn.setAttribute("aria-current", i === currentIndex ? "true" : "false");
+        btn.setAttribute("aria-label", `Page ${frame.displayNumber}, image ${i + 1} of ${frames.length}`);
+
+        // Thumbnails only download as they scroll into view
         const img = document.createElement("img");
         img.alt = "";
         img.loading = "lazy";
         img.decoding = "async";
-        img.className = i === currentIndex ? "max-w-100 border border-primary rounded-2" : "max-w-100 border border-white rounded-2";
-        const label = document.createElement("div");
-        label.className = "small text-center mt-1 invisible";
+
+        // The page number under each thumbnail; the button's label already says it for screen readers
+        const label = document.createElement("span");
+        label.className = "filmstrip-label";
+        label.setAttribute("aria-hidden", "true");
         label.textContent = frame.displayNumber;
+
         let retried = false;
-        let retryTimer = null;
 
-        // If image loads successfully, clear the retry timer and show the image
-        img.onload = () => {
-            if (retryTimer !== null) {
-                clearTimeout(retryTimer);
-                retryTimer = null;
-            }
-
-            label.classList.remove("invisible");
-            onThumbnailLoadSettled();
-        };
-
-        // If it doesn't try it again
+        // If a thumbnail fails, try once more after a short wait, then show the page number instead
         img.onerror = () => {
             if (!retried) {
                 retried = true;
-
-                retryTimer = setTimeout(() => {
-                    retryTimer = null;
+                setTimeout(() => {
                     img.src = frame.url;
                 }, RETRY_DELAY_MS);
-
                 return;
             }
 
-            // Replace image with the fallback container if it fails to load
-            const fallback = document.createElement("div");
-            fallback.className = img.className + " d-flex align-items-center justify-content-center text-center p-2 small";
-            fallback.style.aspectRatio = "4 / 3";
+            const fallback = document.createElement("span");
+            fallback.className = "filmstrip-fallback";
+            fallback.setAttribute("aria-hidden", "true");
             fallback.textContent = "Page " + frame.displayNumber;
             img.replaceWith(fallback);
-            label.remove();
-            onThumbnailLoadSettled();
         };
 
-        btn.appendChild(img);
-        btn.appendChild(label);
+        img.src = frame.url;
 
-        // When an image in the gallery is clicked, scroll to the image viewer at the top of the page
-        btn.addEventListener("click", () => {
-            render(i);
-            const anchor = els.sampleTitle || els.image;
-            const navbarHeight = getStickyNavbarHeight();
-            const targetY = anchor.getBoundingClientRect().top + window.pageYOffset - navbarHeight;
-
-            window.scrollTo({
-                top: Math.max(0, targetY),
-                behavior: "smooth",
-            });
-        });
-
-        col.appendChild(btn);
-        enqueueThumbnailLoad(img, frame.url)
-        return col;
+        btn.append(img, label);
+        item.append(btn);
+        return item;
     }
 
-    // Create thumbnail ranges (30 images at a time)
-    function appendThumbnailRange(startIndex, endIndex) {
-        if (!els.thumbnailGallery || !thumbnailRow) {
-            return;
-        }
-
-        for (let i = startIndex; i < endIndex; i++) {
-            thumbnailRow.appendChild(buildThumbnailElement(frames[i], i));
-        }
-    }
-
-    // Create the thumbnail gallery
+    // Build the whole filmstrip at once (lazy loading keeps offscreen thumbnails from downloading)
     function renderThumbnails() {
-        if (!els.thumbnailGallery) {
+        if (!els.thumbnailList) {
             return;
         }
 
-        els.thumbnailGallery.innerHTML = "";
-        const row = document.createElement("div");
-        row.className = "row justify-content-center pt-3";
-        els.thumbnailGallery.appendChild(row);
-        thumbnailRow = row;
-        appendThumbnailRange(0, visibleFrameCount);
+        const fragment = document.createDocumentFragment();
+        frames.forEach((frame, i) => fragment.append(buildThumbnailElement(frame, i)));
+        els.thumbnailList.replaceChildren(fragment);
     }
-    // Mark the current thumbnail image with a border
+
+    let activeThumbnail = null;
+
+    // Mark the current page in the filmstrip and scroll it to the middle of the strip
+    // * Scrolls only the strip itself, so the page doesn't jump up or down while browsing with the arrow keys
     function updateActiveThumbnail() {
-        if (!els.thumbnailGallery) {
+        if (!els.thumbnailList) {
             return;
         }
 
-        const buttons = els.thumbnailGallery.querySelectorAll(".thumbnail-button");
+        activeThumbnail?.removeAttribute("aria-current");
 
-        buttons.forEach((btn, i) => {
-            const isActive = i === currentIndex;
-            const img = btn.querySelector("img");
-            btn.setAttribute("aria-current", isActive ? "true" : "false");
+        const btn = els.thumbnailList.querySelector(`[data-index="${currentIndex}"]`);
+        if (!btn) {
+            return;
+        }
 
-            if (img) {
-                img.classList.toggle("border-primary", isActive);
-                img.classList.toggle("border-white", !isActive);
-            }
+        btn.setAttribute("aria-current", "true");
+        activeThumbnail = btn;
+
+        const strip = els.thumbnailGallery;
+        const item = btn.parentElement;
+        strip.scrollTo({
+            left: item.offsetLeft - (strip.clientWidth - item.offsetWidth) / 2,
+            behavior: reducedMotionQuery.matches ? "auto" : "smooth",
         });
     }
 
-    // Disable previous and next button when viewing the first or last image
+    // Update the image count
     function refreshNavControls() {
         if (els.pageCount) {
             els.pageCount.textContent = `Image ${currentIndex + 1} out of ${frames.length}`;
         }
-
-        els.prevBtn.disabled = currentIndex === 0;
-        els.nextBtn.disabled = currentIndex === frames.length - 1;
 
         //
         if (fullscreenOpen) {
@@ -595,7 +459,6 @@
         */
         currentIndex = Math.max(0, Math.min(index, frames.length - 1));
         const frame = frames[currentIndex];
-        ensureFrameVisible(currentIndex + 1);
         refreshNavControls();
 
         // Show spinner for loading images
@@ -609,7 +472,6 @@
         clearMainImageRetryTimer();
         hideSlowLoadAlert();
         hideImageFallback();
-        hideThumbnailGallery();
 
         // Start 10-second load timer
         slowLoadTimeoutId = setTimeout(() => {
@@ -704,17 +566,6 @@
         }
     }
 
-    // !
-    function ensureFrameVisible(imageNumber) {
-        if (imageNumber > visibleFrameCount && imageNumber <= frames.length) {
-            const previousVisibleCount = visibleFrameCount;
-            visibleFrameCount = Math.min(Math.ceil(imageNumber / IMAGES_PER_LOAD) * IMAGES_PER_LOAD, frames.length);
-            appendThumbnailRange(previousVisibleCount, visibleFrameCount);
-            updateLoadMoreButton();
-            refreshNavControls();
-        }
-    }
-
     // Find an image based on the actual teletext page number, not the overall image number
     function goToPage(pageNumber) {
         const index = frames.findIndex((frame) => frame.pageNumber === pageNumber);
@@ -728,8 +579,6 @@
             return false;
         }
 
-        ensureFrameVisible(index + 1);
-
         if (els.gotoError) {
             els.gotoError.textContent = "";
         }
@@ -738,42 +587,12 @@
         return true;
     }
 
-    // Load more thumbnail images if a user requests it
-    function loadMoreImages() {
-        if (visibleFrameCount >= frames.length) {
-            return;
-        }
-
-        const previousVisibleCount = visibleFrameCount;
-        visibleFrameCount = Math.min(visibleFrameCount + IMAGES_PER_LOAD, frames.length);
-        appendThumbnailRange(previousVisibleCount, visibleFrameCount);
-        showThumbnailGallery();
-        updateActiveThumbnail();
-        updateLoadMoreButton();
-        refreshNavControls();
-        setStatus(`Loaded ${visibleFrameCount} of ${frames.length} images.`);
-
-        if (visibleFrameCount > previousVisibleCount) {
-            const buttons = els.thumbnailGallery ? els.thumbnailGallery.querySelectorAll(".thumbnail-button") : null;
-
-            if (buttons && buttons[previousVisibleCount]) {
-                buttons[previousVisibleCount].scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                });
-            }
-        }
-    }
-
     // If the image or thumbnails couldn't be loaded, show an error and hide the image gallery
     function showLoadError() {
         els.loading.hidden = true;
         els.loadError.hidden = false;
         els.gallery.setAttribute("aria-busy", "false");
-
-        if (els.loadMoreBtn) {
-            els.loadMoreBtn.classList.add("d-none");
-        }
+        hideThumbnailGallery();
     }
 
     // Full screen variables
@@ -788,15 +607,14 @@
     // Empty object for full screen elements
     const fullscreenElements = {};
 
-    // & Build the full screen viewer
+    // & Build the full screen viewer (the same viewer as the Electra/Keyfax trivia gallery)
+    // * A native <dialog> opened with showModal(): the browser keeps keyboard focus inside it, hides the page behind it
+    // * from screen readers, and closes it with Escape
     function buildFullscreenViewer() {
-        const overlay = document.createElement("div");
+        const overlay = document.createElement("dialog");
         overlay.id = "fullscreen-image-viewer";
         overlay.className = "fullscreen-overlay";
-        overlay.setAttribute("role", "dialog");
-        overlay.setAttribute("aria-modal", "true");
         overlay.setAttribute("aria-label", "Full screen image viewer");
-        overlay.hidden = true;
 
         // ^ Close button
         const closeBtn = document.createElement("button");
@@ -859,6 +677,9 @@
             fullscreenImageNavigate(relativeX > rect.width / 2 ? 1 : -1);
         });
 
+        // ^ However the viewer closes (close button, Escape, or the browser), tidy up the same way
+        overlay.addEventListener("close", onFullscreenClosed);
+
         // ^ Listen for mouse wheel, trackpad, and touch scrolls.
         // * First "passive" is false to prevent the browser's default scrolling behavior
         overlay.addEventListener("wheel", onFullscreenWheel, { passive: false });
@@ -873,7 +694,7 @@
         // Show overlay and lock the body behind the overlay to prevent it from scrolling
         fullscreenLastFocused = document.activeElement;
         fullscreenOpen = true;
-        fullscreenElements.overlay.hidden = false;
+        fullscreenElements.overlay.showModal();
         document.body.classList.add("fullscreen-lock");
 
         // Load selected image inside the viewer
@@ -890,13 +711,15 @@
         }, 3000);
     }
 
-    // & Close the full screen viewer
+    // & Close the full screen viewer (the "close" event then runs onFullscreenClosed)
     function closeFullscreen() {
-        if (!fullscreenOpen) return;
+        if (fullscreenOpen) fullscreenElements.overlay.close();
+    }
 
-        // Remove overlay and unlock the body
+    // & Runs every time the viewer closes, including when Escape closes it
+    function onFullscreenClosed() {
+        // Unlock the body
         fullscreenOpen = false;
-        fullscreenElements.overlay.hidden = true;
         document.body.classList.remove("fullscreen-lock");
 
         // Remove keyboard focus from close button and put it back where it originally was
@@ -1042,10 +865,6 @@
 
     // ! Initialize the gallery
     async function init() {
-        if (els.loadMoreBtn) {
-            els.loadMoreBtn.classList.add("d-none");
-        }
-
         const { stream, page } = getQueryParams();
 
         if (!stream) {
@@ -1083,8 +902,6 @@
                 return;
             }
 
-            // Show first 30 thumbnails on successful load
-            visibleFrameCount = Math.min(IMAGES_PER_LOAD, frames.length);
             const service = manifest.service || "";
             const bannerService = service.replace(/\s+/g, "-");
 
@@ -1121,7 +938,6 @@
             els.loading.hidden = true;
             els.gallery.setAttribute("aria-busy", "false");
             renderThumbnails();
-            updateLoadMoreButton();
 
             const requestedPage = page !== null ? parseInt(page, 10) : null;
 
@@ -1142,12 +958,12 @@
         }
     }
 
-    // Previous and Next buttons
-    els.prevBtn.addEventListener("click", () => render(currentIndex - 1));
-    els.nextBtn.addEventListener("click", () => render(currentIndex + 1));
-
-    if (els.loadMoreBtn) {
-        els.loadMoreBtn.addEventListener("click", loadMoreImages);
+    // One listener for every filmstrip thumbnail
+    if (els.thumbnailList) {
+        els.thumbnailList.addEventListener("click", (event) => {
+            const btn = event.target.closest(".filmstrip-thumb");
+            if (btn) render(Number(btn.dataset.index));
+        });
     }
 
     // If a user enter a specific page number in the input field, show that page (image)
@@ -1182,13 +998,14 @@
 
     // Keyboard functions
     document.addEventListener("keydown", (event) => {
+        // While the viewer is open, the arrow keys change image (the <dialog> handles Escape itself)
         if (fullscreenOpen) {
-            if (event.key === "Escape") {
-                closeFullscreen();
-            } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+            if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                event.preventDefault();
                 fullscreenImageNavigate(1);
             } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-                fullscreenImageNavigate(-1)
+                event.preventDefault();
+                fullscreenImageNavigate(-1);
             }
 
             return;
@@ -1198,11 +1015,18 @@
             return;
         }
 
-        if (event.key === "ArrowLeft" && !els.prevBtn.disabled) {
+        // Leave the keys alone while a drawer or dialog (navigation menu, theme panel) is open, or with modifier keys
+        if (document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+
+        if (event.key === "ArrowLeft" && currentIndex > 0) {
+            event.preventDefault(); // inside the filmstrip, don't also scroll it by hand
             render(currentIndex - 1);
         }
 
-        if (event.key === "ArrowRight" && !els.nextBtn.disabled) {
+        if (event.key === "ArrowRight" && currentIndex < frames.length - 1) {
+            event.preventDefault();
             render(currentIndex + 1);
         }
     });

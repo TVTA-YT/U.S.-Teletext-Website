@@ -62,7 +62,7 @@
 
 /* * SERVICE TV IMAGES AND EPG TABLE * */
 
-@media (min-width: 992px) {
+@media (min-width: 1024px) {
     .service-top-padding {
         padding-top: 100px !important;
     }
@@ -123,7 +123,7 @@
 
 /* * QUERY FOR LARGE AND EXTRA LARGE DEVICES * */
 
-@media (min-width: 1400px) {
+@media (min-width: 1536px) {
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -140,7 +140,7 @@
     }
 
     #teletext-image {
-        width: 50%;
+        width: 40%;
     }
 
     #input-number {
@@ -188,7 +188,7 @@
     }
 }
 
-@media (min-width: 1200px) and (max-width: 1399px) {
+@media (min-width: 1280px) and (max-width: 1525px) {
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -245,13 +245,13 @@
     }
 }
 
-@media (max-width: 1199px) {
+@media (max-width: 1279px) {
     #partial-teletext {
         padding-bottom: 50px !important;
     }
 }
 
-@media (min-width: 992px) and (max-width: 1199px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -309,7 +309,7 @@
 }
 
 /* * QUERY FOR MEDIUM DEVICES * */
-@media (min-width: 768px) and (max-width: 991px) {
+@media (min-width: 768px) and (max-width: 1023px) {
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;

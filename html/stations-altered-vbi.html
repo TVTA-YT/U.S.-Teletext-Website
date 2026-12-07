@@ -40,12 +40,12 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet" />
-        <link
-            href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
-            rel="stylesheet"
-            integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
+        <script
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+"
             crossorigin="anonymous"
-        />
+        ></script>
         <script
             defer
             src="https://cloud.umami.is/script.js"
@@ -68,7 +68,7 @@
 
             .station-name {
                 display: block;
-                color: #000 !important;
+                /* color: #000 !important; */
             }
         </style>
     </head>
@@ -202,7 +202,7 @@
                 </h1>
             </div>
             <div class="container">
-                <p class="fs-5 text-center">Not every affiliate appreciated teletext...</p>
+                <p class="fs-lg text-center">Not every affiliate appreciated teletext...</p>
                 <hr aria-hidden="true" />
                 <p>
                     As discussed in a section in the
@@ -218,17 +218,17 @@
                     view more affiliates.
                 </p>
                 <hr aria-hidden="true" />
-                <p class="text-center fs-4 fw-bold">
+                <p class="text-center fs-xl fw-bold">
                     Last Updated: <br />
                     November 15, 2026
                 </p>
                 <hr aria-hidden="true" />
                 <div class="row pt-4">
-                    <div class="xl:col-6" id="partial-teletext">
+                    <div class="xl:col-6 lg:col-6 md:col-12 sm:col-12" id="partial-teletext">
                         <h2 class="text-center">Partial Teletext</h2>
-                        <p class="text-center fs-4">Total: 6</p>
+                        <p class="text-center fs-lg">Total: 6</p>
                         <div class="table-responsive overflow-y-auto" id="partial-teletext-table-container">
-                            <table class="table table-primary table-bordered table-striped text-center align-middle">
+                            <table class="table theme-primary table-bordered table-striped text-center align-middle">
                                 <thead class="table-light">
                                     <tr>
                                         <th scope="col" style="width: 15%; height: 25%">Affiliate</th>
@@ -241,7 +241,16 @@
                                 <tbody>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KMTV.png" alt="KMTV" class="max-w-100" id="kmtv-logo" />
+                                            <img
+                                                src="../images/station-logos/KMTV_white.png"
+                                                alt="KMTV"
+                                                class="max-w-100 dark-mode-image kmtv-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KMTV.png"
+                                                alt="KMTV"
+                                                class="max-w-100 light-mode-image kmtv-logo"
+                                            />
                                             <span class="station-name">KMTV</span>
                                         </td>
                                         <td>Omaha, NE</td>
@@ -251,7 +260,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WDAF.png" alt="WDAF" class="max-w-100" id="wdaf-logo" />
+                                            <img
+                                                src="../images/station-logos/WDAF_white.png"
+                                                alt="WDAF"
+                                                class="max-w-100 dark-mode-image wdaf-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WDAF.png"
+                                                alt="WDAF"
+                                                class="max-w-100 light-mode-image wdaf-logo"
+                                            />
                                             <span class="station-name">WDAF</span>
                                         </td>
                                         <td>Kansas City, MO</td>
@@ -261,7 +279,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WHAS.png" alt="WHAS" class="max-w-100" id="whas-logo" />
+                                            <img
+                                                src="../images/station-logos/WHAS_white.png"
+                                                alt="WHAS"
+                                                class="max-w-100 dark-mode-image whas-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WHAS.png"
+                                                alt="WHAS"
+                                                class="max-w-100 light-mode-image whas-logo"
+                                            />
                                             <span class="station-name">WHAS</span>
                                         </td>
                                         <td>Louisville, KY</td>
@@ -271,7 +298,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WJXT.png" alt="WJXT-TV" class="max-w-100" id="wjxt-logo" />
+                                            <img
+                                                src="../images/station-logos/WJXT_white.png"
+                                                alt="WJXT-TV"
+                                                class="max-w-100 dark-mode-image wjxt-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WJXT.png"
+                                                alt="WJXT-TV"
+                                                class="max-w-100 light-mode-image wjxt-logo"
+                                            />
                                             <span class="station-name">WJXT</span>
                                         </td>
                                         <td>Jacksonville, FL</td>
@@ -281,7 +317,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WRC-TV.png" alt="WRC-TV" class="max-w-100" id="wrc-logo" />
+                                            <img
+                                                src="../images/station-logos/WRC-TV_white.png"
+                                                alt="WRC-TV"
+                                                class="max-w-100 dark-mode-image wrc-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WRC-TV.png"
+                                                alt="WRC-TV"
+                                                class="max-w-10 light-mode-image wrc-logo"
+                                            />
                                             <span class="station-name">WRC-TV</span>
                                         </td>
                                         <td>Washington, D.C.</td>
@@ -291,7 +336,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WTHI.png" alt="WTHI" class="max-w-100" id="wthi-logo" />
+                                            <img
+                                                src="../images/station-logos/WTHI_white.png"
+                                                alt="WTHI"
+                                                class="max-w-100 dark-mode-image wthi-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WTHI.png"
+                                                alt="WTHI"
+                                                class="max-w-100 light-mode-image wthi-logo"
+                                            />
                                             <span class="station-name">WTHI</span>
                                         </td>
                                         <td>Terre Haute, IN</td>
@@ -303,11 +357,11 @@
                             </table>
                         </div>
                     </div>
-                    <div class="xl:col-6">
+                    <div class="xl:col-6 lg:col-6 md:col-12 sm:col-12">
                         <h2 class="text-center">Omitted Teletext</h2>
-                        <p class="text-center fs-4">Total: 13</p>
+                        <p class="text-center fs-lg">Total: 13</p>
                         <div class="table-responsive overflow-y-auto" id="omitted-teletext-table-container">
-                            <table class="table table-danger table-bordered table-striped text-center align-middle">
+                            <table class="table theme-danger table-bordered table-striped text-center align-middle">
                                 <thead class="table-light sticky-top">
                                     <tr>
                                         <th scope="col" style="width: 15%">Affiliate</th>
@@ -320,7 +374,16 @@
                                 <tbody>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KFMB.png" alt="KFMB" class="max-w-100" id="kfmb-logo" />
+                                            <img
+                                                src="../images/station-logos/KFMB_white.png"
+                                                alt="KFMB"
+                                                class="max-w-100 dark-mode-image kfmb-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KFMB.png"
+                                                alt="KFMB"
+                                                class="max-w-100 light-mode-image kfmb-logo"
+                                            />
                                             <span class="station-name">KFMB</span>
                                         </td>
                                         <td>Los Angeles, CA</td>
@@ -330,7 +393,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KGAN.png" alt="KGAN" class="max-w-100" id="kgan-logo" />
+                                            <img
+                                                src="../images/station-logos/KGAN_white.png"
+                                                alt="KGAN"
+                                                class="max-w-100 dark-mode-image kgan-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KGAN.png"
+                                                alt="KGAN"
+                                                class="max-w-100 light-mode-image kgan-logo"
+                                            />
                                             <span class="station-name">KGAN</span>
                                         </td>
                                         <td>Cedar Rapids, IA</td>
@@ -340,7 +412,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KIRO.png" alt="KIRO" class="max-w-100" id="kiro-logo" />
+                                            <img
+                                                src="../images/station-logos/KIRO_white.png"
+                                                alt="KIRO"
+                                                class="max-w-100 dark-mode-image kiro-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KIRO.png"
+                                                alt="KIRO"
+                                                class="max-w-100 light-mode-image kiro-logo"
+                                            />
                                             <span class="station-name">KIRO</span>
                                         </td>
                                         <td>Seattle, WA</td>
@@ -350,7 +431,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KOLD.png" alt="KOLD" class="max-w-100" id="kold-logo" />
+                                            <img
+                                                src="../images/station-logos/KOLD_white.png"
+                                                alt="KOLD"
+                                                class="max-w-100 dark-mode-image kold-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KOLD.png"
+                                                alt="KOLD"
+                                                class="max-w-100 light-mode-image kold-logo"
+                                            />
                                             <span class="station-name">KOLD</span>
                                         </td>
                                         <td>Tuscon, AZ</td>
@@ -360,7 +450,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KSTP.png" alt="KSTP" class="max-w-100" id="kstp-logo" />
+                                            <img
+                                                src="../images/station-logos/KSTP_white.png"
+                                                alt="KSTP"
+                                                class="max-w-100 dark-mode-image kstp-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KSTP.png"
+                                                alt="KSTP"
+                                                class="max-w-100 light-mode-image kstp-logo"
+                                            />
                                             <span class="station-name">KSTP</span>
                                         </td>
                                         <td>Phoenix, AZ</td>
@@ -370,7 +469,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/KOLN.png" alt="KOLN" class="max-w-100" id="koln-logo" />
+                                            <img
+                                                src="../images/station-logos/KOLN_white.png"
+                                                alt="KOLN"
+                                                class="max-w-100 dark-mode-image koln-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/KOLN.png"
+                                                alt="KOLN"
+                                                class="max-w-100 light-mode-image koln-logo"
+                                            />
                                             <span class="station-name" style="font-size: 0.8rem">KOLN/KGIN</span>
                                         </td>
                                         <td>Lincoln &amp; Grand Island, NE</td>
@@ -380,7 +488,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WDBJ.png" alt="WDBJ" class="max-w-100" id="wdbj-logo" />
+                                            <img
+                                                src="../images/station-logos/WDBJ_white.png"
+                                                alt="WDBJ"
+                                                class="max-w-100 dark-mode-image wdbj-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WDBJ.png"
+                                                alt="WDBJ"
+                                                class="max-w-100 light-mode-image wdbj-logo"
+                                            />
                                             <span class="station-name">WDBJ</span>
                                         </td>
                                         <td>Roanoke, VA</td>
@@ -390,7 +507,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WJBK.png" alt="WJBK" class="max-w-100" id="wjbk-logo" />
+                                            <img
+                                                src="../images/station-logos/WJBK_white.png"
+                                                alt="WJBK"
+                                                class="max-w-100 dark-mode-image wjbk-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WJBK.png"
+                                                alt="WJBK"
+                                                class="max-w-100 light-mode-image wjbk-logo"
+                                            />
                                             <span class="station-name">WJBK</span>
                                         </td>
                                         <td>Detroit, MI</td>
@@ -400,7 +526,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WJW-TV.png" alt="WJW-TV" class="max-w-100" id="wjw-logo" />
+                                            <img
+                                                src="../images/station-logos/WJW-TV_white.png"
+                                                alt="WJW-TV"
+                                                class="max-w-100 dark-mode-image wjw-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WJW-TV.png"
+                                                alt="WJW-TV"
+                                                class="max-w-100 light-mode-image wjw-logo"
+                                            />
                                             <span class="station-name">WJW-TV</span>
                                         </td>
                                         <td>Cleveland, OH</td>
@@ -410,7 +545,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WKYC.png" alt="WKYC" class="max-w-100" id="wkyc-logo" />
+                                            <img
+                                                src="../images/station-logos/WKYC_white.png"
+                                                alt="WKYC"
+                                                class="max-w-100 dark-mode-image wkyc-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WKYC.png"
+                                                alt="WKYC"
+                                                class="max-w-100 light-mode-image wkyc-logo"
+                                            />
                                             <span class="station-name">WKYC</span>
                                         </td>
                                         <td>Cleveland, OH</td>
@@ -420,7 +564,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WKYT.png" alt="WKYT" class="max-w-100" id="wkyt-logo" />
+                                            <img
+                                                src="../images/station-logos/WKYT_white.png"
+                                                alt="WKYT"
+                                                class="max-w-100 dark-mode-image wkyt-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WKYT.png"
+                                                alt="WKYT"
+                                                class="max-w-100 light-mode-image wkyt-logo"
+                                            />
                                             <span class="station-name">WKYT</span>
                                         </td>
                                         <td>Lexington, KY</td>
@@ -430,7 +583,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WMAR.png" alt="WMAR" class="max-w-100" id="wmar-logo" />
+                                            <img
+                                                src="../images/station-logos/WMAR_white.png"
+                                                alt="WMAR"
+                                                class="max-w-100 dark-mode-image wmar-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WMAR.png"
+                                                alt="WMAR"
+                                                class="max-w-100 light-mode-image wmar-logo"
+                                            />
                                             <span class="station-name">WMAR</span>
                                         </td>
                                         <td>Baltimore, MD</td>
@@ -440,7 +602,16 @@
                                     </tr>
                                     <tr class="station-logo-row">
                                         <td>
-                                            <img src="../images/station-logos/WTCN.png" alt="WTCN" class="max-w-100" id="wtcn-logo" />
+                                            <img
+                                                src="../images/station-logos/WTCN_white.png"
+                                                alt="WTCN"
+                                                class="max-w-100 dark-mode-image wtcn-logo"
+                                            />
+                                            <img
+                                                src="../images/station-logos/WTCN.png"
+                                                alt="WTCN"
+                                                class="max-w-100 light-mode-image wtcn-logo"
+                                            />
                                             <span class="station-name">WTCN</span>
                                         </td>
                                         <td>Minneapolis, MN</td>

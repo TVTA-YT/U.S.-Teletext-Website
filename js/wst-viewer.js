@@ -1219,7 +1219,7 @@ function renderPageDetails() {
 
     elements.pageFlags.innerHTML = "";
     if (subpage.flags.length === 0) {
-        elements.pageFlags.innerHTML = `<li class="text-body-secondary">None set</li>`
+        elements.pageFlags.innerHTML = `<li class="fg-secondary">None set</li>`
     }
 
     for (const flag of subpage.flags) {
@@ -1293,6 +1293,7 @@ document.addEventListener("click", event => {
 // Keyboard event listeners
 document.addEventListener("keydown", event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.querySelector("dialog[open]")) return;
     if (event.target.closest("input, select, textarea")) return;
     if (event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
 
@@ -1391,12 +1392,50 @@ window.addEventListener("hashchange", () => {
 });
 
 
-// If reduced motion is enabled, keep the header still and keep text static; option to change available
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    elements.rollingOption.checked = false;
-    elements.flashOption.checked = false;
-    if (elements.rowRevealOption) elements.rowRevealOption.checked = false;
+// & Remember the viewer's option choices for this browser tab's session
+const OPTIONS_STORAGE_KEY = "teletextViewerOptions";
+
+const optionInputs = [
+    elements.rollingOption,
+    elements.realSearchOption,
+    elements.reconstructOption,
+    elements.rowRevealOption,
+    elements.flashOption,
+    elements.unscrambleOption,
+    elements.aspectOption
+].filter(Boolean);
+
+function loadSavedOptions() {
+    try {
+        return JSON.parse(sessionStorage.getItem(OPTIONS_STORAGE_KEY)) ?? {};
+    } catch {
+        return {};
+    }
 }
+
+function saveOptions() {
+    const values = Object.fromEntries(optionInputs.map(input => [input.id, input.checked]));
+    try {
+        sessionStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify(values));
+    } catch {
+        // Storage can be unavailable (e.g. some private browsing modes); the options still work for this page
+    }
+}
+
+const savedOptions = loadSavedOptions();
+
+for (const input of optionInputs) {
+    if (typeof savedOptions[input.id] === "boolean") input.checked = savedOptions[input.id];
+    input.addEventListener("change", saveOptions);
+}
+
+// If reduced motion is enabled, keep the header still and text static, unless the viewer has already chosen otherwise
+if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const input of [elements.rollingOption, elements.flashOption, elements.rowRevealOption]) {
+        if (input && !(input.id in savedOptions)) input.checked = false;
+    }
+}
+
 elements.screen.classList.toggle("aspect-ratio", elements.aspectOption.checked);
 
 fitViewerFontToCell();
