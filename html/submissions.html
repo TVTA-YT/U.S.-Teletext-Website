@@ -363,53 +363,67 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="mb-6">
-                            <label for="submissionFile" class="form-label">
-                                <span aria-hidden="true">Provide your submission</span>
-                                <span class="visually-hidden">Provide your submission</span>
-                            </label>
-                            <input
-                                type="file"
-                                name="submissionFile"
-                                id="submissionFile"
-                                class="form-control"
-                                accept=".t33, .t34, .png, .html, .htm, .zip"
-                                aria-describedby="submissionFileHelp"
-                                required
-                            />
-                            <div id="submissionFileHelp" class="form-text">
-                                Accepted file types: T33, T34, PNG, HTML, or ZIP. Up to 10 files (95 MB total) can be sent at once. If
-                                submitting more than this, submit in smaller batches.
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="alert theme-danger text-center mb-6 flex-column align-items-stretch" role="alert">
+                                    <div class="alert-heading fs-xl fw-bold"><i class="bi bi-exclamation-circle-fill"></i> T34 Notice</div>
+                                    We recommend submitting unsquashed T34s for WST samples. To export in Decode-Orc, right-click the
+                                    "Teletext" sink, click "Edit Parameters," and unchecked "Combine repeated rows."
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="alert theme-info text-center flex-column align-items-stretch mb-6">
+                                    <div class="alert-heading fs-xl fw-bold">NOTE</div>
+                                    <p class="mb-0">
+                                        It is advised that you <em>only</em> submit samples that you have permission to submit. Samples that
+                                        are submitted without the consent or knowledge of the original source will <strong>not</strong> be
+                                        considered until permission is granted from them.
+                                    </p>
+                                </div>
                             </div>
                         </div>
-                        <div class="mb-6">
-                            <label for="notes" class="form-label">Provide any additional information below (optional)</label>
-                            <div class="input-group">
-                                <span class="input-group-text">Additional Information</span>
-                                <textarea
-                                    name="notes"
-                                    id="notes"
-                                    class="form-control"
-                                    placeholder="e.g. 'Pages are incomplete'."
-                                ></textarea>
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="mb-6">
+                                    <label for="submissionFile" class="form-label">
+                                        <span aria-hidden="true">Provide your submission</span>
+                                        <span class="visually-hidden">Provide your submission</span>
+                                    </label>
+                                    <input
+                                        type="file"
+                                        name="submissionFile"
+                                        id="submissionFile"
+                                        class="form-control"
+                                        accept=".t33, .t34, .png, .html, .htm, .zip"
+                                        aria-describedby="submissionFileHelp"
+                                        required
+                                    />
+                                    <div id="submissionFileHelp" class="form-text">
+                                        Accepted file types: T33, T34, PNG, HTML, or ZIP. Up to 10 files (95 MB total) can be sent at once.
+                                        If submitting more than this, submit in smaller batches.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="mb-6">
+                                    <label for="notes" class="form-label">Provide any additional information below (optional)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">Additional Information</span>
+                                        <textarea
+                                            name="notes"
+                                            id="notes"
+                                            class="form-control"
+                                            placeholder="e.g. 'Pages are incomplete'."
+                                        ></textarea>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
-
                     <button type="button" class="btn-outline theme-primary form-control mb-4" id="add-sample-btn">Add to List</button>
                     <div class="mb-4" id="samples-summary"></div>
                     <div id="hidden-fields-container"></div>
                     <div class="mb-6">
-                        <div class="alert theme-info text-center flex-column align-items-stretch mb-6">
-                            <div class="alert-heading">
-                                <h3 class="fw-bold fs-xl">NOTE</h3>
-                            </div>
-                            <p class="mb-0">
-                                It is advised that you <em>only</em> submit samples that you have permission to submit. Samples that are
-                                submitted without the consent or knowledge of the original source will <strong>not</strong> be considered
-                                until permission is granted from them.
-                            </p>
-                        </div>
                         <label for="sumbissionName" class="form-label">
                             <span aria-hidden="true">Uploader name (optional)</span>
                             <span class="visually-hidden">Uploader name (optional)</span>

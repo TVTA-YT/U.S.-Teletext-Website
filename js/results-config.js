@@ -98,6 +98,13 @@ const RESULTS_CONFIG = {
             columns: [
                 { label: "Thumbnail", width: "7rem", renderThumbnail: true },
                 { label: "Date", key: "Date", width: "7rem" },
+                {
+                    label: "Network", key: "Network", width: "6rem", renderNetworkLogo: true,
+                    networkLogos: {
+                        "Discovery Channel": "../images/logos/Discovery_white.png",
+                        KICU: "../images/logos/KICU_white.png"
+                    }
+                },
                 { label: "Program", key: "Program_Title", width: "30rem" },
                 { label: "View Teletext Stream", key: "NABTS_Stream", width: "12rem", renderTeletext: true },
                 { label: "Cleaned", key: "Cleaned", width: "6rem" },
@@ -167,7 +174,13 @@ const RESULTS_CONFIG = {
             columns: [
                 { label: "Thumbnail", width: "7rem", renderThumbnail: true },
                 { label: "Date", key: "Date", width: "7rem" },
-                { label: "Network", key: "Network", width: "6rem" },
+                {
+                    label: "Network", key: "Network", width: "6rem", renderNetworkLogo: true,
+                    networkLogos: {
+                        CBS: "../images/logos/CBS_white.png",
+                        TBS: "../images/logos/TBS_1991-1994_white.png"
+                    }
+                },
                 { label: "Program", key: "Program_Title", width: "30rem" },
                 { label: "View Teletext Stream", key: "NABTS_Stream", width: "12rem", renderTeletext: true },
                 { label: "Cleaned", key: "Cleaned", width: "6rem" },
@@ -377,7 +390,13 @@ const RESULTS_CONFIG = {
             columns: [
                 { label: "Thumbnail", width: "7rem", renderThumbnail: true },
                 { label: "Date", key: "Date", width: "7rem" },
-                { label: "Network", key: "Network", width: "6rem" },
+                {
+                    label: "Network", key: "Network", width: "6rem", renderNetworkLogo: true,
+                    networkLogos: {
+                        WFLD: "../images/logos/WFLD_white.png",
+                        WTBS: "../images/logos/TBS_1984-1987_white.png"
+                    }
+                },
                 { label: "Program", key: "Program_Title", width: "30rem" },
                 { label: "View Teletext Stream", key: "NABTS_Stream", width: "12rem", renderTeletext: true },
                 { label: "Cleaned", key: "Cleaned", width: "6rem" },

@@ -309,6 +309,14 @@
 }
 
 /* * QUERY FOR MEDIUM DEVICES * */
+@media (min-width: 768px) {
+    #pico-image {
+        float: right;
+        max-width: 40%;
+        margin: 0 0 1rem 1rem;
+    }
+}
+
 @media (min-width: 768px) and (max-width: 1023px) {
     #recent-additions-table,
     #recent-viewable-samples-table {
@@ -377,6 +385,15 @@
 
     .mobile-link a {
         display: block;
+    }
+}
+
+@media (max-width: 767px) {
+    #pico-image {
+        display: block;
+        margin: 0 auto 1rem;
+        max-width: 100%;
+        text-align: center;
     }
 }
 
