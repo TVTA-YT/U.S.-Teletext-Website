@@ -619,11 +619,11 @@ function appendRow(tbody, row, columns, dataset) {
             return renderAccessibleCell(visible, `${c.label}: ${row.Service_Name} index page from ${row.Date}`, ' class="thumbnail-column"');
         }
 
-        // For StarSight and Gemstar, show the network's logo. Fall back to plain text for any network without one
+        // For DaTaVizion, Electra, Keyfax, StarSight, and Gemstar, show the network's logo. Fall back to plain text for any network without one
         if (c.renderNetworkLogo) {
             const network = String(row[c.key] ?? '').trim();
             const spokenNetwork = SERVICE_SPOKEN_LABELS[network] || network;
-            const logoPath = NETWORK_LOGOS[network];
+            const logoPath = c.networkLogos?.[network] ?? NETWORK_LOGOS[network];
 
             // No logo for this network: show the name as text
             if (!logoPath) {

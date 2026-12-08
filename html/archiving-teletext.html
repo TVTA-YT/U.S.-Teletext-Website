@@ -74,6 +74,7 @@
 
             #affiliate-vbi-usage,
             #capture-card-section,
+            #using-decoder-boxes,
             #get-started {
                 scroll-margin-top: 90px;
             }
@@ -460,7 +461,7 @@
                         to specify the output as HTML.
                     </p>
                 </section>
-                <section>
+                <section id="using-decoder-boxes">
                     <h2 class="display-5">Can the Data Be Viewed With an Old Decoder Box?</h2>
                     <p>
                         One of the compromises required to make domestic video formats such as VHS and Betamax affordable to consumers was
@@ -536,6 +537,77 @@
                         TV with built-in caption decoder (most manufactured after 1993 have them) and turning the decoder on using the TV's
                         remote or front panel controls. The TV's on-screen menus will generally provide a way to switch between different
                         captioning and text mode services (CC1, CC2, T1, T2, etc.).
+                    </p>
+                    <h3>Live vs. Software Decoding</h3>
+                    <p>
+                        Decoding teletext straight from a videotaped source has been tried before. In a video from April 2021, Ben over at
+                        the Oddity Archive released a <a href="https://www.youtube.com/watch?v=CHhjxYkuUlI" target="_blank">video</a> about
+                        teletext in the U.S. (an update to a video released in 2012), and in it, he attempted to decode Keyfax data from a
+                        Betamax tape recorded in May 1983 using a Keyfax decoder box. This test was unsuccessful, the only data shown being
+                        a few random characters along with "P100". Below is the result Ben got from that test, and to its right is the index
+                        page from that Keyfax sample (T34 decoded with Decode-Orc, pages exported with the website's WST editor):
+                    </p>
+                    <div class="row text-center justify-content-center">
+                        <div class="col-6">
+                            <figure class="figure">
+                                <img
+                                    src="../images/Keyfax_1983-05-11_before.png"
+                                    alt=""
+                                    class="figure-img mw-100 border border-white rounded electra-images"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#imageModal"
+                                    data-bs-caption="Live decode (courtesy of Oddity Archive)"
+                                />
+                                <figcaption>Live decode (courtesy of Oddity Archive)</figcaption>
+                            </figure>
+                        </div>
+                        <div class="col-6">
+                            <figure class="figure">
+                                <img
+                                    src="../images/Keyfax_1983-05-11_after.png"
+                                    alt=""
+                                    class="figure-img mw-100 border border-white rounded electra-images"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#imageModal"
+                                    data-bs-caption="Software decode (date in header is incorrect)"
+                                />
+                                <figcaption>Software decode (date in header is incorrect)</figcaption>
+                            </figure>
+                        </div>
+                    </div>
+                    <p>
+                        Why did Ben's test fail? It's because of how, in this case, WST data is transmitted and, in large part, due to the
+                        tape recording process damaging the data.
+                    </p>
+                    <h3>WST</h3>
+                    <p>
+                        Pages in WST are transmitted in a loop. When viewing a WST sample using the site's viewer, you'll see the page
+                        number next to the service name cycle up (P101, P102, P103, etc) in a set interval. This was the decoder's computer
+                        scanning each page as it was received. Decoder boxes only decode a single transmission of each page, and add on top
+                        of that the damage done to the data caused by the recording process, and you get the output above on the left.
+                    </p>
+                    <p>
+                        The software decoders for WST handle this decidedly better thanks to a process called squashing. In a 30-minute WST
+                        stream, there are tens or hundreds of transmissions of each page. To form a complete page, the software decoders
+                        squash, or combine, data from each transmission of a page into a "final" page. During the process, voting is done
+                        character by character. For example, say a page has 100 transmissions, and one row reads, "REGIONAL FORECASTS FOR
+                        THE EASTERN US". Few of those transmissions are likely to have that complete row; the row in one transmission may
+                        read, "REGIONAL FXRECASTS FOR THE EASTERN US" and another may read, "REGICNAL FORECASTS FNR THE EABTPRN US". Since
+                        the damage to this row falls in different places on each transmission, the most common character at each position is
+                        almost always the right one, meaning that the row in the final page will come out clean even if no single
+                        transmission had an undamaged row. However, squashing can still leave garbled text where the recording damaged the
+                        same part of the page in most transmissions or where a page had very few transmissions. These issues can be fixed
+                        (to the best of their ability) using the website's WST editor. How much of the data can be fixed depends on how much
+                        of the data survived in the T34 file.
+                    </p>
+                    <h3>NABTS</h3>
+                    <p>
+                        A few months ago, an attempt was made to see what would happen if decoding NABTS teletext data live from videotape.
+                        Two decoders, a Norpak TTX-650 and a Panasonic TU-2000x, produced no output at all. In software, like WST's
+                        squashing, the code behind the decoder combines repeated page transmissions, but in the case of NABTS, the data is
+                        voted byte by byte on each fixed page rather than cell by cell in a grid, like with WST. A byte that passed its
+                        parity check outranks one that failed, meaning a clean page can often be exported even when no single transmission
+                        of that page arrived intact.
                     </p>
                 </section>
                 <section id="will-my-videotapes-have-teletext">
