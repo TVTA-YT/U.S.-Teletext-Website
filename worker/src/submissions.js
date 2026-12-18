@@ -24,9 +24,9 @@
 *
 * NOTIFICATIONS
 *   Private (you): email (EMAIL binding) and/or DISCORD_WEBHOOK_URL: new submissions, published, failed
-*   Public (site updates channel): DISCORD_PUBLIC_WEBHOOK_URL: a "New ... submission" message when an automatically
-*     published sample arrives (no email, notes, or submission ID), then a card with the gallery link once it's live.
-*     Held samples (Electra, Keyfax) only get the card, after approval
+*   Public (site updates channel): DISCORD_PUBLIC_WEBHOOK_URL: only the "Now Available" announcement, with the sample's
+*     details and a card linking to its gallery, once it's live (no email, notes, or submission ID). Nothing is posted there
+*     when a sample is submitted
 *
 * ADMIN ROUTES: a signed-in admin account (your admin dashboard session), or ?key=ADMIN_KEY / "Authorization: Bearer ADMIN_KEY".
 *   These use /api/admin/sample-submissions so they never clash with the dashboard's own /api/admin/submissions (auth.js)
@@ -640,10 +640,6 @@ async function completeSubmission(request, env, ctx, tables, id) {
                         : submission.review_requested ? " (review requested)" : " (needs review)"}: ${submission.file_base}`,
         details
     ));
-
-    if (status === "queued") {
-        ctx.waitUntil(announceSubmission(env, serviceName, submission, metadata, natId));
-    }
 
     return jsonResponse({ status });
 }
@@ -1528,36 +1524,13 @@ async function notify(env, subject, body = subject, { discord = true } = {}) {
     }
 }
 
-/*
-* & Public message in the site's Discord updates channel when a sample that publishes automatically is submitted:
-*   Service, Date, Program, Tape, Recovered by, Gallery images, NAT ID (never the contributor's email, notes, or submission ID)
-*/
-async function announceSubmission(env, serviceName, submission, metadata, natId) {
-    // Same channel as the private alert (e.g. the dev site's test channel): that alert already has all of this
-    if (!env.DISCORD_PUBLIC_WEBHOOK_URL || sharesOneChannel(env)) return;
-
-    const lines = publicSummaryLines(serviceName, submission, metadata, natId);
-
-    try {
-        const response = await fetch(env.DISCORD_PUBLIC_WEBHOOK_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ content: lines.join("\n").slice(0, 1900), allowed_mentions: { parse: [] } })
-        });
-
-        if (!response.ok) console.error(`Public submission message failed: HTTP ${response.status} ${await response.text()}`);
-    } catch (error) {
-        console.error("Public submission message failed:", error);
-    }
-}
-
 // & "1983-01-15" -> "Jan 15, 1983"
 function formatShortDate(date) {
     const [year, month, day] = date.split("-");
     return `${MONTH_NAMES[Number(month) - 1].slice(0, 3)} ${day.padStart(2, "0")}, ${year}`;
 }
 
-// & The public summary used in both public messages (no email, notes, or submission ID)
+// & The public summary in the "Now Available" announcement (no email, notes, or submission ID)
 function publicSummaryLines(serviceName, submission, metadata, natId) {
     return [
         `Service: ${serviceName}`,
