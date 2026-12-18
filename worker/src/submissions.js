@@ -1,47 +1,3 @@
-/*
-* nateletext.com — automated sample submissions
-*
-* Any teletext dataset in index.js "tables" (type "teletext" with "IA_ID" and "Download_Link" columns) can take submissions.
-*
-* HOW A SUBMISSION WORKS
-*   0. POST /api/submissions/session          One Turnstile check per batch. Returns a batch token for every sample in the list
-*   1. POST /api/submissions                  Batch token + form fields. Creates the submission and returns its ID and upload token
-*   2. PUT  /api/submissions/<id>/files/raw   NABTS: the .t33, saved as "<file name>.t33" (the NABTS viewer reads it)
-*      PUT  /api/submissions/<id>/files/pages WST: the JSON from the WST Teletext Editor. Either:
-*                                              - the final pages JSON: the cleaned pages the site's viewer opens, or
-*                                              - a session JSON: the editor's working file, which the viewer can't open.
-*                                                It's always held, and you replace it with the final pages JSON during review
-*      PUT  /api/submissions/<id>/files/zip   ZIP built in the browser, saved as "<file name>.zip"
-*      Files over 95 MB go through /files/<slot>/parts instead (see uploadFileInParts). The WST JSON is sent gzip-compressed"
-*      PUT  /api/submissions/<id>/images      One gallery image per request ("X-File-Path" = its path inside the ZIP)
-*   3. POST /api/submissions/<id>/complete    Checks the files, then the submission is "queued" (or "held" for Electra/Keyfax)
-*      GET  /api/submissions/<id>             Status, for the uploader (needs "X-Upload-Token")
-*
-*   Everything uploaded stays private in the "INCOMING" bucket until the submission is published.
-*
-* PUBLISHING (cron, one submission per run)
-*   NAT ID -> ZIP to "ZIPS" -> stream/pages to "TELETEXT" -> dataset row -> gallery images (in batches) -> gallery manifest
-*
-* NOTIFICATIONS
-*   Private (you): email (EMAIL binding) and/or DISCORD_WEBHOOK_URL: new submissions, published, failed
-*   Public (site updates channel): DISCORD_PUBLIC_WEBHOOK_URL: only the "Now Available" announcement, with the sample's
-*     details and a card linking to its gallery, once it's live (no email, notes, or submission ID). Nothing is posted there
-*     when a sample is submitted
-*
-* ADMIN ROUTES: a signed-in admin account (your admin dashboard session), or ?key=ADMIN_KEY / "Authorization: Bearer ADMIN_KEY".
-*   These use /api/admin/sample-submissions so they never clash with the dashboard's own /api/admin/submissions (auth.js)
-*   GET  /api/admin/sample-submissions?status=held        List submissions (status is optional)
-*   GET  /api/admin/sample-submissions/<id>               One submission
-*   GET  /api/admin/sample-submissions/<id>/files/<slot>  Download raw, zip, or pages (for cleaning)
-*   PUT  /api/admin/sample-submissions/<id>/files/<slot>  Replace raw, zip, or pages with a cleaned version (up to 95 MB)
-*   POST/PUT .../files/<slot>/parts(/complete)              The same, for larger files sent in parts (see uploadFileInParts)
-*   PUT  /api/admin/sample-submissions/<id>/images        Add or replace one gallery image ("X-File-Path")
-*   POST /api/admin/sample-submissions/<id>/approve       Optional body: { "columns": { "Cleaned": "Yes" } }
-*   POST /api/admin/sample-submissions/<id>/reject        Optional body: { "note": "..." }
-*   POST /api/admin/sample-submissions/<id>/retry         Re-queue a failed submission
-*/
-
-
 /* SETTINGS */
 
 // ^ Datasets whose submissions wait for approval instead of publishing automatically
@@ -76,6 +32,12 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
 // ^ Must match "ZIP_ROOT" and "GALLERY_IMAGE_PREFIX" in index.js
 const ZIP_ROOT = "";
 const GALLERY_IMAGE_PREFIX = "gallery-images/";
+
+// ^ Where a gallery's manifest is stored. Must match galleryKey() in index.js
+const galleryManifestKey = identifier => `gallery/gallery-${identifier}.json`;
+
+// ^ The NAT ID format: "NAT_" and 7 digits
+const NAT_ID_PATTERN = /^NAT_[1-9]\d{6}$/;
 
 // ^ Gallery image limits and accepted types
 const MAX_IMAGES = 3000;
@@ -700,6 +662,116 @@ async function checkFiles(env, submission, dataset, { requireZip = true } = {}) 
 }
 
 
+/* RENAMING */
+
+/*
+* & POST /api/admin/sample-submissions/<id>/rename-nat-id   {"natId": "NAT_1234567"} or {} for a random free ID
+* Only for samples published through the submission form. The work happens in the cron runs (see renameStep),
+* because a big gallery has too many images to move in one request
+*/
+async function startRename(request, env, tables, submission) {
+    if (submission.status !== "published" || !submission.nat_id) {
+        return jsonResponse({ error: `Only published samples can be renamed (this one is ${submission.status})` }, 409);
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const requested = typeof body.natId === "string" ? body.natId.trim().toUpperCase() : "";
+
+    if (requested && !NAT_ID_PATTERN.test(requested)) {
+        return jsonResponse({ error: "The new NAT ID must be NAT_ followed by 7 digits (not starting with 0)" }, 400);
+    }
+    if (requested && !(await isNatIdFree(env, tables, requested))) {
+        return jsonResponse({ error: `${requested} is already in use` }, 409);
+    }
+
+    const natId = requested || await createNatId(env, tables);
+
+    // Claim it, so two requests can't start a rename at once
+    const claim = await env.DB.prepare(`
+        UPDATE sample_submissions
+        SET status = 'renaming', rename_from = nat_id, rename_to = ?, error = NULL, updated_at = datetime('now')
+        WHERE id = ? AND status = 'published'
+    `).bind(natId, submission.id).run();
+
+    if (!claim.meta.changes) return jsonResponse({ error: "This sample is already being renamed" }, 409);
+
+    return jsonResponse({ status: "renaming", from: submission.nat_id, to: natId });
+}
+
+/*
+* & One run's worth of a rename. Each step can be repeated safely if a run stops partway:
+*   1. Gallery images: "gallery-images/<old>/..." -> "gallery-images/<new>/..." (one batch per run, like publishing)
+*   2. The ZIP in "ZIPS" and the .json/.t33 in "TELETEXT"
+*   3. The dataset row: IA_ID, NABTS_Stream, Download_Link, Thumbnail, Teletext_Sample
+*   4. The gallery manifest: a new one under the new ID, and the old one removed
+*   5. The submission: nat_id = new ID, back to "published"
+* Returns true when the rename is finished
+*/
+async function renameStep(env, tables, submission, options) {
+    const dataset = getSubmissionDataset(tables, submission.dataset);
+    if (!dataset) throw new Error(`Dataset ${submission.dataset} not found`);
+
+    const { key, config } = dataset;
+    const from = submission.rename_from;
+    const to = submission.rename_to;
+
+    // 1. Gallery images. Moved images leave the old folder, so the listing always starts from the top
+    const batchSize = Number(env.IMAGE_BATCH_SIZE) || 15;
+    const listing = await env.GALLERY.list({ prefix: `${GALLERY_IMAGE_PREFIX}${from}/`, limit: batchSize });
+    for (const object of listing.objects) {
+        await moveObject(env.GALLERY, object.key, `${GALLERY_IMAGE_PREFIX}${to}/${object.key.slice(`${GALLERY_IMAGE_PREFIX}${from}/`.length)}`);
+    }
+    if (listing.objects.length) return false;
+
+    // 2. ZIP and viewer file
+    const zipFolder = config.zipFolder ?? key;
+    await moveObject(env.ZIPS,
+        [ZIP_ROOT, zipFolder, `${from}.zip`].filter(Boolean).join("/"),
+        [ZIP_ROOT, zipFolder, `${to}.zip`].filter(Boolean).join("/"));
+
+    const teletextFolder = config.r2Folder ?? key;
+    const extension = config.isNabts ? "t33" : "json";
+    await moveObject(env.TELETEXT, `${teletextFolder}/${from}.${extension}`, `${teletextFolder}/${to}.${extension}`);
+
+    // 3. The row. Only while it still has the old IA_ID, so a repeated run doesn't change it twice
+    const linkColumns = ["IA_ID", "NABTS_Stream", "Download_Link", "Thumbnail", "Teletext_Sample"]
+        .filter(column => config.columns.includes(column));
+    await env.DB.prepare(`
+        UPDATE ${config.table}
+        SET ${linkColumns.map(column => `${column} = REPLACE(${column}, ?, ?)`).join(", ")}
+        WHERE ${config.idField} = ? AND IA_ID = ?
+    `).bind(...linkColumns.flatMap(() => [from, to]), submission.dataset_row_id, from).run();
+
+    // 4. Gallery manifest
+    if (submission.images_count > 0 && options.generateGalleryManifest) {
+        await options.generateGalleryManifest(env, to);
+    }
+    await env.GALLERY.delete(galleryManifestKey(from));
+
+    // 5. Done
+    await env.DB.prepare(`
+        UPDATE sample_submissions
+        SET status = 'published', nat_id = ?, rename_from = NULL, rename_to = NULL, error = NULL, updated_at = datetime('now')
+        WHERE id = ?
+    `).bind(to, submission.id).run();
+
+    await notify(env, `Renamed ${submission.file_base}: ${from} → ${to}`,
+        `${submission.file_base} is now ${to} (was ${from}). Its files, gallery, and table row were updated.\n` +
+        `The old "Now Available" post on Discord still shows ${from}.\nSubmission ID: ${submission.id}`);
+    return true;
+}
+
+// & Move an R2 object to a new key in the same bucket, keeping its content type, download name, and compression.
+// A missing source means it was already moved (or never existed), so it's skipped
+async function moveObject(bucket, fromKey, toKey) {
+    const object = await bucket.get(fromKey);
+    if (!object) return;
+
+    await bucket.put(toKey, object.body, { httpMetadata: object.httpMetadata, customMetadata: object.customMetadata });
+    await bucket.delete(fromKey);
+}
+
+
 /* PUBLISHING (CRON) */
 
 /*
@@ -718,6 +790,22 @@ export async function processSubmissionQueue(env, tables, options = {}) {
 
     // Take turns: the one waiting longest goes next. A sample with a big gallery goes to the back after each batch of images,
     // so it no longer holds up every sample submitted after it
+    // A NAT ID rename in progress gets one step per run, alongside publishing
+    const renaming = await env.DB.prepare(`
+        SELECT * FROM sample_submissions WHERE status = 'renaming' ORDER BY updated_at LIMIT 1
+    `).first();
+
+    if (renaming) {
+        try {
+            const finished = await renameStep(env, tables, renaming, options);
+            if (!finished) await updateSubmission(env, renaming.id, { error: null });
+        } catch (error) {
+            // Tried again on the next run; the error shows on the submission meanwhile
+            console.error(`Renaming ${renaming.id} failed:`, error);
+            await updateSubmission(env, renaming.id, { error: `Rename: ${String(error.message || error)}`.slice(0, 2000) });
+        }
+    }
+
     const next = await env.DB.prepare(`
         SELECT id FROM sample_submissions
         WHERE status = 'queued'
@@ -827,19 +915,21 @@ async function publish(env, tables, submission, options) {
         await updateSubmission(env, submission.id, { teletext_copied: 1 });
     }
 
-    // 4. Dataset row (with its thumbnail). This comes before the gallery, because the gallery manifest reads its details from this row
-    if (!submission.dataset_row_id) {
-        const thumbnail = await getThumbnailUrl(env, submission, natId);
-        const rowId = await insertDatasetRow(env, dataset, submission, metadata, natId, thumbnail);
-        await updateSubmission(env, submission.id, { dataset_row_id: rowId });
-    }
-
-    // 5. Gallery images -> "GALLERY" bucket, one batch per run
+    // 4. Gallery images -> "GALLERY" bucket, one batch per run. These come before the row, so the sample stays off the
+    //    site until its whole gallery is in place
     if (submission.images_count > 0 && !submission.images_copied) {
         const finished = await copyGalleryImageBatch(env, submission, natId);
         if (!finished) return { natId, done: false };
 
         await updateSubmission(env, submission.id, { images_copied: 1 });
+    }
+
+    // 5. Dataset row (with its thumbnail): the sample appears on the site from here.
+    //    The manifest (6) comes right after, in the same run, because it reads its details from this row
+    if (!submission.dataset_row_id) {
+        const thumbnail = await getThumbnailUrl(env, submission, natId);
+        const rowId = await insertDatasetRow(env, dataset, submission, metadata, natId, thumbnail);
+        await updateSubmission(env, submission.id, { dataset_row_id: rowId });
     }
 
     // 6. Gallery manifest
@@ -879,6 +969,9 @@ async function insertDatasetRow(env, dataset, submission, metadata, natId, thumb
         ...(thumbnail ? { Thumbnail: thumbnail } : {}),
         ...(config.isNabts ? { NABTS_Stream: natId } : {}),
 
+        // WST: the link to the sample in the site's teletext viewer. The site lists the sample only when this is filled in
+        ...(teletextViewerLink(env, key, config, submission, natId)),
+
         // Columns you set when approving (e.g. "Cleaned", or a different "Thumbnail")
         ...JSON.parse(submission.row_overrides || "{}")
     };
@@ -903,8 +996,28 @@ async function insertDatasetRow(env, dataset, submission, metadata, natId, thumb
     return rowId;
 }
 
+// ^ The site's two teletext viewers, by format ("{dataset}" and "{id}" are filled in)
+const VIEWER_PATHS = {
+    WST: "/html/wst-viewer?service={dataset}&sample={id}",
+    NABTS: "/html/nabts-viewer?service={dataset}&sample={id}"
+};
+
+// & { Teletext_Sample: "<viewer link>" } for the sample's table row, or {} when the table has no such column, or a WST
+// & sample has no JSON. WST samples link to the WST viewer, NABTS samples (NBC Teletext, ExtraVision) to the NABTS viewer
+function teletextViewerLink(env, key, config, submission, natId) {
+    if (!config.columns.includes("Teletext_Sample")) return {};
+    if (!config.isNabts && !submission.pages_key) return {};
+
+    const path = VIEWER_PATHS[config.isNabts ? "NABTS" : "WST"];
+    return {
+        Teletext_Sample: `${getSiteOrigin(env)}${path}`
+            .replaceAll("{dataset}", encodeURIComponent(key))
+            .replaceAll("{id}", encodeURIComponent(natId))
+    };
+}
+
 // & Full URL of the sample's thumbnail image (see THUMBNAIL_PATTERNS), or null if it has no gallery images.
-// The image is copied to "GALLERY" in step 5, so the link works once the sample is published
+// The image is copied to "GALLERY" in step 4, before the row is added, so the link works as soon as the sample shows
 async function getThumbnailUrl(env, submission, natId) {
     if (!submission.images_count) return null;
 
@@ -977,35 +1090,38 @@ async function copyGalleryImageBatch(env, submission, natId) {
     return !listing.truncated;
 }
 
-// & Create a NAT ID ("NAT_" + 6 random digits) that isn't used in sample_ids, any dataset's IA_ID, this queue, or on IA
+// & Create a NAT ID ("NAT_" + 7 random digits, never starting with 0) that isn't used anywhere (see isNatIdFree)
 async function createNatId(env, tables) {
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const number = crypto.getRandomValues(new Uint32Array(1))[0] % 9000000 + 1000000;
+        const natId = `NAT_${number}`;
+        if (await isNatIdFree(env, tables, natId)) return natId;
+    }
+
+    throw new Error("Could not find a free NAT ID");
+}
+
+// & Whether a NAT ID is unused: not in sample_ids, any dataset's IA_ID, this queue (including a rename in progress), or on IA
+async function isNatIdFree(env, tables, natId) {
     const tablesWithIaId = Object.values(tables)
         .filter(config => config.columns.includes("IA_ID"))
         .map(config => config.table);
 
-    for (let attempt = 0; attempt < 10; attempt++) {
-        const number = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
-        const natId = `NAT_${number}`;
+    // Check the database first
+    const checks = [
+        env.DB.prepare(`SELECT 1 FROM sample_ids WHERE NAT_ID = ? COLLATE NOCASE LIMIT 1`).bind(natId),
+        env.DB.prepare(`SELECT 1 FROM sample_submissions WHERE nat_id = ? OR rename_to = ? LIMIT 1`).bind(natId, natId),
+        ...tablesWithIaId.map(table =>
+            env.DB.prepare(`SELECT 1 FROM ${table} WHERE IA_ID = ? COLLATE NOCASE LIMIT 1`).bind(natId))
+    ];
 
-        // Check the database first
-        const checks = [
-            env.DB.prepare(`SELECT 1 FROM sample_ids WHERE NAT_ID = ? COLLATE NOCASE LIMIT 1`).bind(natId),
-            env.DB.prepare(`SELECT 1 FROM sample_submissions WHERE nat_id = ? LIMIT 1`).bind(natId),
-            ...tablesWithIaId.map(table =>
-                env.DB.prepare(`SELECT 1 FROM ${table} WHERE IA_ID = ? COLLATE NOCASE LIMIT 1`).bind(natId))
-        ];
+    const results = await env.DB.batch(checks);
+    if (results.some(result => result.results?.length)) return false;
 
-        const results = await env.DB.batch(checks);
-        const usedInDatabase = results.some(result => result.results?.length);
-        if (usedInDatabase) continue;
-
-        // Then IA, so the ID is still free if the sample is uploaded there later ("{}" means the identifier was never used)
-        const response = await fetch(`https://archive.org/metadata/${natId}`);
-        const data = await response.json().catch(() => null);
-        if (response.ok && data && Object.keys(data).length === 0) return natId;
-    }
-
-    throw new Error("Could not find a free NAT ID");
+    // Then IA, so the ID is still free if the sample is uploaded there later ("{}" means the identifier was never used)
+    const response = await fetch(`https://archive.org/metadata/${natId}`);
+    const data = await response.json().catch(() => null);
+    return response.ok && data !== null && Object.keys(data).length === 0;
 }
 
 
@@ -1039,6 +1155,7 @@ async function handleAdminRoutes(request, env, tables, url, options) {
     if (rest === "/approve" && method === "POST") return await approveSubmission(request, env, tables, submission);
     if (rest === "/retry" && method === "POST") return await retrySubmission(env, submission);
     if (rest === "/reject" && method === "POST") return await rejectSubmission(request, env, submission);
+    if (rest === "/rename-nat-id" && method === "POST") return await startRename(request, env, tables, submission);
 
     return jsonResponse({ error: "Not found" }, 404);
 }
