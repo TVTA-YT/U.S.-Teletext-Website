@@ -21,6 +21,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         mixed: { text: "Mixed", badge: "text-bg-warning" }
     };
 
+    // Status filter values the Worker accepts (auth.js adminSubmissions)
+    const FILTER_VALUES = ["received", "archived", "declined", "all"];
+
     // Buttons offered for each status (never the one it already has)
     const STATUS_ACTIONS = [
         { status: "archived", text: "Mark as added", className: "btn-success", confirm: null },
@@ -247,7 +250,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function loadSubmissions() {
-        const status = filterEl.value;
+        // Anything else (e.g. a blank placeholder option) would be refused by the Worker, so fall back to "received"
+        let status = filterEl.value;
+        if (!FILTER_VALUES.includes(status)) {
+            console.warn(`Status filter value "${status}" isn't one of ${FILTER_VALUES.join(", ")}; showing "received" instead.`);
+            status = "received";
+            if ([...filterEl.options].some(option => option.value === status)) filterEl.value = status;
+        }
+
         submissionsEl.setAttribute("aria-busy", "true");
 
         const result = await get(`/api/admin/submissions?status=${encodeURIComponent(status)}`);
@@ -260,7 +270,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        if (!result.submissions.length) {
+        const submissions = result.submissions ?? [];
+
+        if (!submissions.length) {
             const emptyText = {
                 received: "Nothing is waiting for review.",
                 archived: "No submissions have been marked as added yet.",
@@ -272,7 +284,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        submissionsEl.replaceChildren(...result.submissions.map(submissionCard));
+        submissionsEl.replaceChildren(...submissions.map(submissionCard));
     }
 
 

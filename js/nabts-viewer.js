@@ -19,7 +19,7 @@
     // Filenames for each service's image banner
     const BANNER_NAMES = {
         edutel: "Edutel",
-        extravision: "CBS-ExtraVision",
+        extravision: "ExtraVision",
         nbcteletext: "NBC-Teletext"
     };
 

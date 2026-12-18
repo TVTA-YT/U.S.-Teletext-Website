@@ -11,6 +11,7 @@
 			"/files/*"
 		]
 	},
+    "triggers": { "crons": ["* * * * *"] },
 	"routes": [
 		{
 			"pattern": "nateletext.com",
@@ -64,6 +65,11 @@
 			"bucket_name": "nateletext-zips",
 			"binding": "ZIPS",
 			"remote": true
+		},
+		{
+			"bucket_name": "nateletext-incoming-submissions",
+			"binding": "INCOMING",
+			"remote": true
 		}
 	],
 	"kv_namespaces": [
@@ -75,7 +81,10 @@
 	],
 	"vars": {
 		"SITE_ORIGIN": "https://nateletext.com,https://www.nateletext.com",
-		"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>"
+		"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>",
+        "MAX_UPLOAD_MB": "95",
+        "IMAGE_BATCH_SIZE": "15",
+        "PUBLIC_SAMPLE_URL": "https://nateletext.com/html/teletext-sample-image-gallery?stream={id}"
 	},
 	"env": {
 		"staging": {
@@ -90,6 +99,7 @@
 					"/files/*"
 				]
 			},
+            "triggers": { "crons": ["* * * * *"] },
 			"d1_databases": [
 				{
 					"binding": "DB",
@@ -129,9 +139,14 @@
 					"binding": "NEWS_MEDIA",
 					"remote": true
 				},
+				{
+					"binding": "ZIPS",
+					"bucket_name": "nateletext-zips",
+					"remote": true
+				},
                 {
-                    "binding": "ZIPS",
-                    "bucket_name": "nateletext-zips",
+                    "bucket_name": "nateletext-incoming-submissions-staging",
+                    "binding": "INCOMING",
                     "remote": true
                 }
 			],
@@ -143,7 +158,11 @@
 			],
 			"vars": {
 				"SITE_ORIGIN": "https://nateletext-staging.us-teletext-archive.workers.dev",
-				"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>"
+				"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>",
+                "MAX_UPLOAD_MB": "95",
+                "IMAGE_BATCH_SIZE": "15",
+                "PUBLIC_SAMPLE_URL": "https://nateletext-staging.us-teletext-archive.workers.dev/html/teletext-sample-image-gallery?stream={id}",
+                "DISCORD_ONE_CHANNEL": "true"
 			}
 		},
         "bs6": {

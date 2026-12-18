@@ -3,7 +3,7 @@
         "ABC-PLUS": "images/ABC_white.png",
         "Acquire": "images/Acquire_white.png",
         "AGTEXT": "images/KET_white.png",
-        "CBS ExtraVision": "images/ExtraVision_white.png",
+        "ExtraVision": "images/ExtraVision_white.png",
         "DaTaVizion": "images/DaTaVizion_white.png",
         "Edutel": "images/TVO_white.png",
         "Electra": "images/Electra_white.png",

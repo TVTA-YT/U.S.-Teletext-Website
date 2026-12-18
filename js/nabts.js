@@ -778,7 +778,8 @@
                 }
             });
             if (!weight.size) continue;
-            if (weight.size > 1) alternatives.push([position, [...weight.entries()]]);
+            // (with the vouched copies' readings, where any: settleByTemplate tells a byte they agree on from one in doubt)
+            if (weight.size > 1) alternatives.push([position, [...weight.entries()], vouchedWeight.size ? [...vouchedWeight.entries()] : null]);
             const tierOf = (value) => (vouchedWeight.has(value) ? 2 : ODD_PARITY[value]);
             const weightOf = (value) => (tierOf(value) === 2 ? vouchedWeight.get(value) : weight.get(value));
             const newestOf = (value) => (tierOf(value) === 2 ? vouchedNewest.get(value) : newestCopy.get(value));
@@ -1698,6 +1699,387 @@
         }
     };
 
+    /**
+     * JS-only: through a poor signal (KCTV 1985: a bit in twenty misread, so a third of the bytes of a packet whose
+     * check failed are wrong) a byte the copies split on is often voted wrong, the right reading held by few copies
+     * or none, and the wrong ones by many: what was sent shows rather in how the readings differ from it. Where under
+     * half the copies hold the reading voted (and three vouched copies don't hold it three to one), the reading most
+     * likely to have been sent is taken instead, when it is far likelier: each bit is taken to be misread at the
+     * rate (each way) the recording misreads it where vouched copies agreed on what was sent, a reading that fails
+     * parity counts with the rest, and a reading failing parity that no byte sent could be (0x55, 0xFF: the clock
+     * run-in, a lost signal) counts for none. (The ExtraVision index's first bullet: 20 copies read 0x42, 7 0xC2, 5
+     * 0x41 and 3 each 0x44 and 0x45; "B" with its parity won, and the bullet's arc became a red disc over the page.)
+     * A copy whose packet's check passed counts apart, as one that misreads far less often.
+     */
+    const LIKELY_MIN_READS = 20000, LIKELY_GARBAGE = 0.1, LIKELY_MARGIN = 8, LIKELY_MIN_COPIES = 8, LIKELY_VOUCHED_WRONG = 0.05;
+    const settleByLikelihood = (records, readingsOf, votedOf) => {
+        const up = new Float64Array(8), down = new Float64Array(8), ones = new Float64Array(8), zeros = new Float64Array(8);
+        let reads = 0;
+        const ignored = (value) => value === 0x55 || value === 0xFF;
+        for (const alternatives of readingsOf.values()) {
+            for (const [, readings, vouched] of alternatives) {
+                if (!vouched || vouched.length !== 1) continue;
+                const [sent, vouchedWeight] = vouched[0];
+                if (vouchedWeight < 3 * 255 || !ODD_PARITY[sent & 0xFF]) continue;
+                for (const [value, weight] of readings) {
+                    if (ignored(value)) continue;
+                    const n = (value === sent ? weight - vouchedWeight : weight) / 255;
+                    if (n <= 0) continue;
+                    reads += n;
+                    for (let bit = 0; bit < 8; bit++) {
+                        const s = (sent >> bit) & 1, r = (value >> bit) & 1;
+                        if (s) { ones[bit] += n; if (!r) down[bit] += n; } else { zeros[bit] += n; if (r) up[bit] += n; }
+                    }
+                }
+            }
+        }
+        if (reads < LIKELY_MIN_READS) return;
+        const clamp = (rate) => Math.min(0.3, Math.max(0.002, rate));
+        // log P(read bit | sent bit) for each bit, sent, read
+        const table = [];
+        for (let bit = 0; bit < 8; bit++) {
+            const u = clamp(up[bit] / Math.max(1, zeros[bit])), d = clamp(down[bit] / Math.max(1, ones[bit]));
+            table.push([[1 - u, u], [d, 1 - d]]);
+        }
+        const likelihood = (sent, value) => {
+            let p = 1;
+            for (let bit = 0; bit < 8; bit++) p *= table[bit][(sent >> bit) & 1][(value >> bit) & 1];
+            return Math.log((1 - LIKELY_GARBAGE) * p + LIKELY_GARBAGE / 256);
+        };
+        // A copy whose packet's check vouched for the byte misread it far less often (one time in twenty is taken,
+        // where the copies are in doubt): its reading counts apart from the rest
+        const VOUCHED_RIGHT = Math.log(1 - LIKELY_VOUCHED_WRONG), VOUCHED_WRONG = Math.log(LIKELY_VOUCHED_WRONG / 127);
+        const score = (sent, readings, vouched) => {
+            let total = 0;
+            for (const [value, weight] of readings) {
+                if (ignored(value)) continue;
+                let n = weight / 255;
+                if (vouched) for (const [held, heldWeight] of vouched) if (held === value) n -= heldWeight / 255;
+                if (n > 0) total += n * likelihood(sent, value);
+            }
+            if (vouched) for (const [value, weight] of vouched) total += (weight / 255) * (value === sent ? VOUCHED_RIGHT : VOUCHED_WRONG);
+            return total;
+        };
+        for (const [record, alternatives] of readingsOf) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const voted = votedOf.get(record);
+            let data = null;
+            for (const [position, readings, vouched] of alternatives) {
+                if (position >= record.data.length) continue;
+                const current = record.data[position];
+                // Only where the vote went to the reading most copies hold among those passing parity (and most of the
+                // vouched ones, where two or more hold one): a reading a
+                // repair put in its place read the code around it, and one the vote's own rules preferred (a swap of
+                // bits 7 and 6 the copies make again and again, vouched ones too) knew of a misreading this can't
+                // tell from the signal's noise (CBS 1990-03-23: the NewsCaps banner's SET POLYGON, put right from
+                // "W", would be taken back, and its "A" lost)
+                const repaired = !voted || voted[position] !== current;
+                if (repaired && !vouched) continue;
+                if (!repaired && vouched) {
+                    let top = null, topWeight = 0;
+                    for (const [value, weight] of vouched) if (weight > topWeight) { top = value; topWeight = weight; }
+                    if (top !== current && topWeight >= 2 * 255) continue;
+                }
+                let passingBest = 0;
+                for (const [value, weight] of readings) if (ODD_PARITY[value & 0xFF] && value !== current) passingBest = Math.max(passingBest, weight);
+                let total = 0, held = 0;
+                for (const [value, weight] of readings) { if (ignored(value)) continue; total += weight; if (value === current) held = weight; }
+                if (total < LIKELY_MIN_COPIES * 255 || held * 2 >= total || (!repaired && passingBest > held)) continue;
+                if (vouched) {
+                    let mine = 0, others = 0;
+                    for (const [value, weight] of vouched) { if (value === current) mine = weight; else others = Math.max(others, weight); }
+                    if (mine >= 3 * 255 && mine >= 3 * others) continue;
+                }
+                // The readings sent most likely: one received with parity right, or one bit from one received with it wrong
+                const candidates = new Set();
+                for (const [value] of readings) {
+                    if (ignored(value)) continue;
+                    if (ODD_PARITY[value & 0xFF]) candidates.add(value);
+                    else for (let bit = 0; bit < 8; bit++) candidates.add(value ^ (1 << bit));
+                }
+                let best = current, bestScore = score(current, readings, vouched);
+                const currentScore = bestScore;
+                for (const candidate of candidates) {
+                    if (candidate === current || !ODD_PARITY[candidate & 0xFF]) continue;
+                    const candidateScore = score(candidate, readings, vouched);
+                    if (candidateScore > bestScore) { best = candidate; bestScore = candidateScore; }
+                }
+                if (best === current || bestScore - currentScore < LIKELY_MARGIN) continue;
+                // (a repair's reading is taken back only for one three vouched copies hold three to one, and not one
+                // with bits 7 and 6, or 6 and 5, swapped, the misreadings the repairs are for: the index of August 25,
+                // whose first bullet took the "B" of the index of August 26 for its own vouched "@")
+                if (repaired) {
+                    const swap = (best ^ current) & 0xFF;
+                    let mine = 0, theirs = 0;
+                    for (const [value, weight] of vouched) { if (value === current) mine = weight; if (value === best) theirs = weight; }
+                    // (nor between two letters or digits, which the vocabulary settled: CBS 1990-03-23's "last page")
+                    const alnum = (value) => /[0-9A-Za-z]/.test(String.fromCharCode(value & 0x7F));
+                    if (swap === 0xC0 || swap === 0x60 || theirs < 3 * 255 || theirs < 3 * mine || (alnum(best) && alnum(current))) continue;
+                }
+                // ... never against more vouched copies: a misreading the signal makes again and again outweighs the
+                // reading sent however unlikely each is taken to be (KCTV 1985 page 027: "5" vouched by 8 copies and
+                // held by 8 more, against "U" vouched by 3 and held by 19, its stripes drawn across the AT&T ad)
+                if (vouched) {
+                    let mine = 0, theirs = 0;
+                    for (const [value, weight] of vouched) { if (value === current) mine = weight; if (value === best) theirs = weight; }
+                    if (mine > theirs) continue;
+                }
+                if (!data) data = [...record.data];
+                data[position] = best;
+            }
+            if (data) {
+                let changed = 0;
+                for (let i = 0; i < data.length; i++) if (data[i] !== record.data[i]) changed++;
+                record.data = data;
+                record.settled_by_likelihood = changed;
+            }
+        }
+    };
+
+    /**
+     * JS-only: a byte the copies split on, where most of them hold some other reading than the one voted, is taken
+     * from the pages drawn from the same template, where they hold the bytes around it and settled the byte itself
+     * (KCTV 1985's "Stay tuned" pages, caught some sixty times each through a signal that misread one byte in six:
+     * the TEXTURE command before the ExtraVision lettering of page 028 came in as "#" once, against 18 copies reading
+     * "c" and 16 "#" with the parity bit wrong, and two whose checks passed reading two other bytes; one of these won,
+     * and the lettering was never drawn. Pages 029, 039, 046 and others hold the same drawing, and there the vouched
+     * copies agreed on "#".) The reading taken must be one this page's copies support: received by a copy, or one bit
+     * from readings that failed parity, a quarter of the copies at least.
+     */
+    const TEMPLATE_ANCHOR = 8, TEMPLATE_REACH = 16, TEMPLATE_CHECK = 24, TEMPLATE_MIN_CHECKED = 12, TEMPLATE_AGREEMENT = 0.85;
+    const TEMPLATE_MIN_SIBLINGS = 2, TEMPLATE_MIN_VOUCHED = 3, TEMPLATE_SOURCE_VOUCHED = 2, TEMPLATE_DOMINANCE = 3, TEMPLATE_MIN_SUPPORT = 0.25, TEMPLATE_MIN_COPIES = 3;
+    const settleByTemplate = (records, readingsOf, votedOf) => {
+        // Where each record's vote is in doubt: the reading voted is held by under half the copies that received the
+        // byte, and the vouched copies (where any) don't hold it three to one with three copies at least (on page 054
+        // two vouched copies read the "@" of the eye's ARC "D" against 40 more reading "A" and "B" with parity wrong).
+        // As the source of a reading for another page, a byte two vouched copies hold, more than hold any other, is
+        // settled enough
+        const doubt = new Map(), shaky = new Map();
+        for (const [record, alternatives] of readingsOf) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const doubtful = new Map(), unsettled = new Set();
+            for (const [position, readings, vouched] of alternatives) {
+                if (position >= record.data.length) continue;
+                const value = record.data[position];
+                let total = 0, held = 0;
+                for (const [reading, weight] of readings) { total += weight; if (reading === value) held = weight; }
+                if (held * 2 >= total) continue;
+                let mine = 0, others = 0;
+                if (vouched) for (const [reading, weight] of vouched) { if (reading === value) mine = weight; else others = Math.max(others, weight); }
+                const dominant = mine >= TEMPLATE_DOMINANCE * others;
+                if (!(mine > others && mine >= TEMPLATE_SOURCE_VOUCHED * 255)) unsettled.add(position);
+                if (total < TEMPLATE_MIN_COPIES * 255 || (dominant && mine >= TEMPLATE_MIN_VOUCHED * 255)) continue;
+                doubtful.set(position, readings);
+            }
+            if (doubtful.size) doubt.set(record, doubtful);
+            if (unsettled.size) shaky.set(record, unsettled);
+        }
+        if (!doubt.size) return;
+        const settledAt = (record, position) => {
+            const doubtful = doubt.get(record);
+            return !doubtful || !doubtful.has(position);
+        };
+        const sourceAt = (record, position) => {
+            const unsettled = shaky.get(record);
+            return !unsettled || !unsettled.has(position);
+        };
+        const keyAt = (data, from) => String.fromCharCode(...data.slice(from, from + TEMPLATE_ANCHOR).map((byte) => byte & 0x7F));
+        // A run of TEMPLATE_ANCHOR settled bytes, starting at `from`
+        const anchorAt = (record, from) => {
+            if (from < 0 || from + TEMPLATE_ANCHOR > record.data.length) return false;
+            for (let k = from; k < from + TEMPLATE_ANCHOR; k++) if (!settledAt(record, k) || record.data[k] === 0) return false;
+            return true;
+        };
+        // The anchors near each doubtful byte (the nearest settled run before it and after it)
+        const wanted = new Map();
+        const plans = [];
+        for (const [record, doubtful] of doubt) {
+            for (const position of doubtful.keys()) {
+                const anchors = [];
+                for (let from = position - TEMPLATE_ANCHOR; from >= position - TEMPLATE_REACH - TEMPLATE_ANCHOR; from--) {
+                    if (anchorAt(record, from)) { anchors.push(from); break; }
+                }
+                for (let from = position + 1; from <= position + TEMPLATE_REACH; from++) {
+                    if (anchorAt(record, from)) { anchors.push(from); break; }
+                }
+                if (!anchors.length) continue;
+                plans.push([record, position, anchors]);
+                for (const from of anchors) wanted.set(keyAt(record.data, from), null);
+            }
+        }
+        if (!plans.length) return;
+        for (const record of records) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            for (let i = 0; i + TEMPLATE_ANCHOR <= record.data.length; i++) {
+                const key = keyAt(record.data, i);
+                if (!wanted.has(key)) continue;
+                let list = wanted.get(key);
+                if (!list) wanted.set(key, list = []);
+                if (list.length < 64) list.push([record, i]);
+            }
+        }
+        const same = (a, b) => (a & 0x7F) === (b & 0x7F);
+        const changes = new Map(), resolved = new Map();
+        for (const [record, position, anchors] of plans) {
+            const data = record.data, votes = new Map(), seenRecords = new Set(), votedBy = new Map();
+            for (const from of anchors) {
+                for (const [other, at] of wanted.get(keyAt(data, from)) || []) {
+                    if (other === record || other.channel !== record.channel || seenRecords.has(other)) continue;
+                    const aligned = at + position - from;
+                    if (aligned < 0 || aligned >= other.data.length || !sourceAt(other, aligned)) continue;
+                    // The bytes around agree, where both settled them, nearly throughout
+                    let checked = 0, agreeing = 0;
+                    for (let k = -TEMPLATE_CHECK; k <= TEMPLATE_CHECK; k++) {
+                        const mine = position + k, theirs = aligned + k;
+                        if (!k || mine < 0 || theirs < 0 || mine >= data.length || theirs >= other.data.length) continue;
+                        if (!settledAt(record, mine) || !sourceAt(other, theirs)) continue;
+                        checked++;
+                        if (same(data[mine], other.data[theirs])) agreeing++;
+                    }
+                    if (checked < TEMPLATE_MIN_CHECKED || agreeing < TEMPLATE_AGREEMENT * checked) continue;
+                    seenRecords.add(other);
+                    const value = other.data[aligned];
+                    votes.set(value, (votes.get(value) || 0) + 1);
+                    votedBy.set(value, Math.max(votedBy.get(value) || 0, other.seen || 0));
+                }
+            }
+            if (!votes.size) continue;
+            let best = null, bestCount = 0, second = 0;
+            for (const [value, count] of votes) {
+                if (count > bestCount) { second = bestCount; best = value; bestCount = count; } else second = Math.max(second, count);
+            }
+            // (one page alone will do, where it was caught as often as this one at least and no other disagrees: KCTV
+            // 1985's Colorful Ideas answers, caught six times, whose TEXT command before the title three copies read
+            // three ways, and whose question page, caught nine times, holds it)
+            const lone = bestCount === 1 && !second && votes.size === 1 && (votedBy.get(best) || 0) >= (record.seen || 0);
+            if ((bestCount < TEMPLATE_MIN_SIBLINGS && !lone) || bestCount < TEMPLATE_DOMINANCE * second) continue;
+            if (!resolved.has(record)) resolved.set(record, new Set());
+            if (best === data[position]) { resolved.get(record).add(position); continue; }
+            // This page's copies support the reading
+            const readings = doubt.get(record).get(position);
+            let total = 0, support = 0;
+            for (const [reading, weight] of readings) {
+                total += weight;
+                if (reading === best) support += weight;
+                else if (!ODD_PARITY[reading & 0xFF] && reading !== 0xFF && countSetBits((reading ^ best) & 0xFF) === 1) support += weight;
+            }
+            if (support < TEMPLATE_MIN_SUPPORT * total) continue;
+            // (a swap of bits 7 and 6, or 6 and 5, that a repair made where the code around called for it stands:
+            // CBS 1990-03-23's NewsCaps banner, its SET POLYGON put right from "W" as the other NewsCaps pages read it)
+            const voted = votedOf.get(record), swap = (best ^ data[position]) & 0xFF;
+            if (voted && voted[position] !== data[position] && (swap === 0xC0 || swap === 0x60)) continue;
+            resolved.get(record).add(position);
+            if (!changes.has(record)) changes.set(record, []);
+            changes.get(record).push([position, best]);
+        }
+        // A run of bytes in doubt side by side is taken from the template whole or not at all, where a command is
+        // put in or taken out: half a command put right reads worse than none (the Colorful Ideas answers: the TEXT command's code taken, its first operand
+        // left as three copies read it, a control code, and the page's text was drawn as large as the screen)
+        for (const [record, list] of changes) {
+            const doubtful = doubt.get(record), done = resolved.get(record);
+            const whole = list.filter(([position, value]) => {
+                if (!isCommandColumn(value) && !isCommandColumn(record.data[position])) return true;
+                for (let at = position - 1; doubtful.has(at); at--) if (!done.has(at)) return false;
+                for (let at = position + 1; doubtful.has(at); at++) if (!done.has(at)) return false;
+                return true;
+            });
+            if (!whole.length) continue;
+            const data = [...record.data];
+            for (const [position, value] of whole) data[position] = value;
+            record.data = data;
+            record.settled_by_template = whole.length;
+        }
+    };
+
+    /**
+     * JS-only: where the record holds a reading most copies didn't (a rule or a repair chose it over the vote), the
+     * copies that did hold it are the ones that read that stretch right, and the bytes around are taken as they read
+     * them. Through a poor stretch of signal some copies misread a run of bytes together (CBS 1986-10-01's index: of
+     * the ExtraVision HEADLINES ribbon's lettering, a line's end "41 57 57 41" came in as "41 57 27 42" in 21 copies;
+     * the "27", no operand, was put right to "57" from the 13 copies that read it so, but the "42" beside it, which
+     * those copies' packets that passed their checks read "41" four times to two, stayed, and the line ran up through
+     * the CBS eye.) A byte is taken as those copies read it where their checks vouch for it, three copies at least,
+     * two to one, and it passes parity; a copy counts only where it agrees with the record on three quarters of the
+     * bytes around.
+     */
+    const CREDIBLE_MIN_COPIES = 8, CREDIBLE_REACH = 6, CREDIBLE_WINDOW = 24, CREDIBLE_LOCAL_AGREEMENT = 0.75, CREDIBLE_MIN_HOLDERS = 3, CREDIBLE_DOMINANCE = 2, CREDIBLE_SIGNAL = 0.95;
+    const settleByCredibleCopies = (records, entryOf) => {
+        for (const record of records) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const entry = entryOf.get(record);
+            const rawCopies = entry && entry.copies && entry.copies.length >= CREDIBLE_MIN_COPIES ? entry.copies : null;
+            if (!rawCopies) continue;
+            const data = record.data;
+            // Each copy lined up with the record as the vote lines it up (a copy that lost or gained bytes slips),
+            // and used only where it agrees with the record on most of the bytes around
+            const vote = [data, data.map(() => 1)];
+            const lined = [];
+            for (const copy of rawCopies) {
+                let best = agreementWithVote(copy, vote, 0), bestSlip = 0;
+                if (isOutlier(best)) {
+                    for (let slip = -8; slip <= 8; slip++) {
+                        if (!slip) continue;
+                        const agreement = agreementWithVote(copy, vote, slip);
+                        if (!isOutlier(agreement) && agreesBetter(agreement, best)) { best = agreement; bestSlip = slip; }
+                    }
+                    if (isOutlier(best)) continue;
+                }
+                lined.push(bestSlip ? shiftCopy(copy, bestSlip) : copy);
+            }
+            const received = (copy, at) => at < copy[0].length && !(copy[1] && at < copy[1].length && !copy[1][at]);
+            const agreesAround = (copy, at) => {
+                let compared = 0, agreed = 0;
+                for (let k = at - CREDIBLE_WINDOW; k <= at + CREDIBLE_WINDOW; k++) {
+                    if (k < 0 || k >= data.length || Math.abs(k - at) <= CREDIBLE_REACH || !received(copy, k)) continue;
+                    compared++;
+                    if (copy[0][k] === data[k]) agreed++;
+                }
+                return compared >= 8 && agreed >= CREDIBLE_LOCAL_AGREEMENT * compared;
+            };
+            const copies = lined;
+            if (copies.length < CREDIBLE_MIN_COPIES) continue;
+            // Only through a signal good on the whole (most copies agree with the record nearly throughout): through
+            // a poor one (KCTV 1985, a byte in six misread) vouched copies misread too often for a few to judge by
+            let compared = 0, agreed = 0;
+            for (const copy of copies) for (let k = 0; k < data.length; k++) if (received(copy, k)) { compared++; if (copy[0][k] === data[k]) agreed++; }
+            if (!compared || agreed < CREDIBLE_SIGNAL * compared) continue;
+            // Drawing operands only: text has the vocabulary to settle it ("have" read "havU", "Campaign" "Cbmpbign")
+            const roles = readRoles(data);
+            let changed = null;
+            for (let position = 0; position < data.length; position++) {
+                let held = 0, total = 0;
+                for (const copy of copies) {
+                    if (!received(copy, position)) continue;
+                    total++;
+                    if (copy[0][position] === data[position]) held++;
+                }
+                if (total < CREDIBLE_MIN_COPIES || held < CREDIBLE_MIN_HOLDERS || held * 2 >= total) continue;
+                const credible = copies.filter((copy) => received(copy, position) && copy[0][position] === data[position] && agreesAround(copy, position));
+                for (let at = Math.max(0, position - CREDIBLE_REACH); at <= Math.min(data.length - 1, position + CREDIBLE_REACH); at++) {
+                    if (at === position) continue;
+                    const current = (changed || data)[at];
+                    const tally = new Map();
+                    for (const copy of credible) if (received(copy, at) && copy[1] && copy[1][at] === 2) tally.set(copy[0][at], (tally.get(copy[0][at]) || 0) + 1);
+                    let best = null, bestCount = 0, others = 0;
+                    for (const [value, count] of tally) if (count > bestCount) { best = value; bestCount = count; }
+                    for (const [value, count] of tally) if (value !== best) others += count;
+                    // (PDI operands only, both ways: a command taken from a few copies breaks more than it mends,
+                    // CBS 1990-03-23's caption guide drawn as an empty panel)
+                    if (best === null || best === current || !ODD_PARITY[best & 0xFF] || (best & 0x7F) < 0x40 || (current & 0x7F) < 0x40 || roles[at] !== ROLE_PDI) continue;
+                    if (bestCount < CREDIBLE_MIN_HOLDERS || bestCount < CREDIBLE_DOMINANCE * others) continue;
+                    if (!changed) changed = [...data];
+                    changed[at] = best;
+                }
+            }
+            if (changed) {
+                let count = 0;
+                for (let i = 0; i < data.length; i++) if (changed[i] !== data[i]) count++;
+                record.data = changed;
+                record.settled_by_credible_copies = count;
+            }
+        }
+    };
+
     const settleWordsByVocabulary = (records, readingsOf) => {
         if (!readingsOf.size) return;
         const vocabulary = new Map(), pending = [];
@@ -1890,6 +2272,7 @@
     const NOVEL_RUN = 12, NOVEL_MIN_SEEN = 2, NOVEL_MIN_TEXT = 96, NOVEL_TEXT_PERCENT = 85;
     const PAGE_DIFFERENCE_BYTES = 32, PAGE_DIFFERENCE_RUN = 4, PAGE_DIFFERENCE_QUIET_REACH = 14, PAGE_DIFFERENCE_QUIET_FAILURES = 2;
     const PAGE_DIFFERENCE_VOUCHED_BYTES = 6, PAGE_DIFFERENCE_VOUCHED_PERCENT = 8, DISPLACEMENT_CONTEXT = 3, DISPLACEMENT_REACH = 96;
+    const SPLICE_MAX_SEEN = 2, SPLICE_MIN_BYTES = 64, SPLICE_PROBE = 24, SPLICE_WINDOW = 28;
     const IDENTITY_MIN_JUDGED = 48, MISREAD_VERSION_RATIO = 20, MISREAD_VERSION_MIN_MAIN = 20, MISREAD_VERSION_AGREEMENT = 0.9;
     const MISADDRESSED_SEEN_RATIO = 4, SAME_IDENTITY_CONTENT = 0.5;
     const OVERRULE_MIN_COPIES = 3, OVERRULE_SHARE = 0.9;
@@ -2550,7 +2933,15 @@
                 keys.forEach((key, index) => {
                     if (joined[index] || index === main) return;
                     const entry = this.entries.get(key);
-                    if (entry.intact_n > 0 || entry.seen > mainEntry.seen) return;
+                    if (entry.seen > mainEntry.seen) return;
+                    // An intact content is another page, unless it is a rare copy spliced from this page's start and
+                    // another page's bytes (splicedFromOthers)
+                    if (entry.intact_n > 0) {
+                        if (!this.splicedFromOthers(entry, mainEntry, identity)) return;
+                        Catalog.absorb(mainEntry, { ...entry, copies: [], kept_intact: false, intact_n: 0 });
+                        joined[index] = true;
+                        return;
+                    }
                     // Only a content that lost at least a packet's worth of bytes is taken for damage: one that arrived
                     // whole but reads differently is another page (a session screen, an updated edition)
                     const [minorData, minorPresent] = Catalog.viewOf(entry), [mainData, mainPresent] = Catalog.viewOf(mainEntry);
@@ -2625,6 +3016,48 @@
                 renumbered.forEach((entry) => this.entries.set(`${identity},${entry.content}`, entry));
                 this.identities.set(identity, renumbered.map((entry) => entry.content));
             }
+        }
+
+        /**
+         * JS-only: a content seen once or twice, whose packets all passed their checks, that is this page's main content
+         * from the start and then, word for word, another page's bytes from some point on: packets of two pages joined
+         * into one copy (WFMY 1989-02-19: one copy of page 018, the "Stay tuned" page, ran on after its first 794 bytes
+         * into 459 bytes of News Update page 002, and was listed as an edition: the ExtraVision logo with the RUSHDIE
+         * story's heading and a line of drawing code read as text across it).
+         */
+        splicedFromOthers(entry, mainEntry, identity) {
+            if (entry.seen > SPLICE_MAX_SEEN || entry.seen * 5 > mainEntry.seen) return false;
+            const [data] = Catalog.viewOf(entry), [mainData] = Catalog.viewOf(mainEntry);
+            if (!data || !mainData) return false;
+            const seven = (bytes) => Array.from(bytes, (byte) => byte & 0x7F);
+            const mine = seven(data), main = seven(mainData);
+            // The stretch from the start the main content holds (but for a misread byte here and there): up to where
+            // the two stop agreeing on most of a packet's worth of bytes
+            let from = 0;
+            for (; from < mine.length && from < main.length; from++) {
+                let agreed = 0, judged = 0;
+                for (let k = from; k < from + SPLICE_WINDOW && k < mine.length && k < main.length; k++) { judged++; if (mine[k] === main[k]) agreed++; }
+                if (agreed * 2 < judged) break;
+            }
+            while (from > 0 && mine[from - 1] !== main[from - 1]) from--;
+            if (from < SPLICE_MIN_BYTES || mine.length - from < SPLICE_MIN_BYTES) return false;
+            // ... and the rest, from a packet's worth of bytes on (where they part, both pages may hold the same
+            // bytes, "CBS EXTRAVISION" at the top of each), held by a content of another page
+            const tail = mine.slice(from + SPLICE_WINDOW);
+            if (tail.length < SPLICE_MIN_BYTES) return false;
+            const probe = String.fromCharCode(...tail.slice(0, SPLICE_PROBE));
+            for (const [key, other] of this.entries) {
+                if (other === entry || other === mainEntry || key.startsWith(`${identity},`)) continue;
+                const [otherData] = Catalog.viewOf(other);
+                if (!otherData || otherData.length < tail.length) continue;
+                const text = String.fromCharCode(...seven(otherData));
+                for (let at = text.indexOf(probe); at >= 0; at = text.indexOf(probe, at + 1)) {
+                    let agreed = 0, judged = 0;
+                    for (let k = 0; k < tail.length && at + k < text.length; k++) { judged++; if (text.charCodeAt(at + k) === tail[k]) agreed++; }
+                    if (judged >= tail.length * 0.9 && agreed >= judged * 0.95) return true;
+                }
+            }
+            return false;
         }
 
         /**
@@ -2813,7 +3246,7 @@
             // numbers them in order of arrival instead)
             entries.sort((a, b) => a.channel - b.channel || a.address - b.address || a.version - b.version ||
                 b.seen - a.seen || a.content - b.content);
-            const rank = new Map(), confusions = new Map(), readingsOf = new Map(), entryOf = new Map();
+            const rank = new Map(), confusions = new Map(), readingsOf = new Map(), entryOf = new Map(), votedOf = new Map();
             // JS-only: an intact copy whose length nearly every other copy disagrees with is not the record: a group
             // can lose a whole packet and still pass every check (KDFW 1989-03-29 page 040: one intact copy of 881
             // bytes, 56 of 64 others 908; taken as the record, its missing packet joined a TEXT command to the menu
@@ -2858,7 +3291,7 @@
                     record.copies_voted = 0;
                 } else if (copies.length) {
                     const [data, present, ties, contested, alternatives] = Catalog.votedCopies(entry);
-                    if (alternatives && alternatives.length) readingsOf.set(record, alternatives);
+                    if (alternatives && alternatives.length) { readingsOf.set(record, alternatives); votedOf.set(record, data); }
                     record.data = ties && ties.length ? settleTiesByGrammar(data, ties) : data;
                     // JS-only: a byte the copies split evenly on is settled by the grammar as an outvoted reading is,
                     // where no severe problem called for it (CBS 1984-10-02's Kids' Time: POINT SET 0x24 or DC4 0x14,
@@ -3050,7 +3483,10 @@
             settleCodeByStretches(built, readingsOf, partners);
             settleCloseBySiblings(built, readingsOf);
             repairFromSiblings(built);
+            settleByLikelihood(built, readingsOf, votedOf);
+            settleByTemplate(built, readingsOf, votedOf);
             settleSystematicMisreads(built);
+            settleByCredibleCopies(built, entryOf);
             for (const record of built) if (record.data && isPresentation(record.type)) record.data = repairColorSelects(record.data);
             return built;
         }

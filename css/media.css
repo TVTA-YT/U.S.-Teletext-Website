@@ -397,6 +397,15 @@
     }
 }
 
+@media (max-width: 767px) {
+    #pico-image {
+        display: block;
+        margin: 0 auto 1rem;
+        max-width: 100%;
+        text-align: center;
+    }
+}
+
 /* * QUERY FOR EXTRA SMALL AND SMALL DEVICES * */
 
 /* Styles used for the fullscreen image viewer */
