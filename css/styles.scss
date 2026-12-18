@@ -27,7 +27,7 @@ h1 {
 
 p:not(.tooltip-body, #gemstar-starsight-program-notice),
 span:not(#archive-count, .table-result, .button-text, .station-name, .checked-count, .cursor-position-text, .page-section-text, .copyright-symbol, .my-submissions-multiple-titles, .keep-text-white),
-li:not(.multiple-programs, .teletext-service-network-list-item),
+li:not(.multiple-programs, .nata-updates-new-samples, .teletext-service-network-list-item),
 label,
 dt,
 dd,
@@ -73,6 +73,10 @@ strong {
     text {
         fill: var(--site-logo-hover-color);
     }
+}
+
+#site-logo-background {
+    background-color: var(--site-logo-background);
 }
 
 .navbar {

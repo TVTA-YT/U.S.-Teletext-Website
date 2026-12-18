@@ -26,6 +26,7 @@ node_modules/
 images/meta-site-images
 news-import/
 other/
+history-pages/
 
 # wrangler files
 .wrangler

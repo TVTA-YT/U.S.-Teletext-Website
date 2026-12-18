@@ -72,11 +72,6 @@
                 margin-top: 20px;
             }
 
-            #full-site-logo {
-                display: block;
-                margin-inline: auto;
-            }
-
             #quick-updates-list [data-field] {
                 white-space: pre-wrap;
             }
@@ -290,17 +285,18 @@
             <section id="site-logo">
                 <div class="container-fluid" id="site-intro-container">
                     <div class="row">
-                        <div
-                            class="xl:col-3 d-flex flex-column justify-content-center align-items-center"
-                            style="background-color: #0019ff"
-                        >
+                        <div class="xl:col-3 d-flex flex-column justify-content-center align-items-center" id="site-logo-background">
                             <h1>
                                 <div class="text-center">
                                     <img
                                         src="images/NATA-full_yellow.png"
                                         alt="North American Teletext Archive"
-                                        class="max-w-100 p-6"
-                                        id="full-site-logo"
+                                        class="max-w-100 p-6 d-block d-inline full-site-logo dark-mode-image"
+                                    />
+                                    <img
+                                        src="images/NATA-full_white.png"
+                                        alt="North American Teletext Archive"
+                                        class="max-w-100 p-6 d-block d-inline light-mode-image full-site-logo"
                                     />
                                 </div>
                             </h1>

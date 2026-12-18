@@ -13,6 +13,7 @@
     --horizontal-line: #000;
     --tooltip-body-text-color: #fff;
     --photo-collage-bg-color: #019939;
+    --site-logo-background: #0000aa;
 }
 
 [data-bs-theme="dark"] {
@@ -29,17 +30,19 @@
     --horizontal-line: #fff;
     --tooltip-body-text-color: #000;
     --photo-collage-bg-color: #0f0;
+    --site-logo-background: #0019ff;
+
 }
 
 .table-custom-blue {
     --bs-table-color: #fff;
     --bs-table-striped-color: #fff;
-    --bs-table-bg: #485dff;
+    --bs-table-bg: #001dff;
     --bs-table-border-color: #fff;
 }
 
 .table-custom-blue.table-striped > tbody > tr:nth-of-type(odd) > * {
-    --bs-table-bg-type: #6072ff;
+    --bs-table-bg-type: #0017cb;
 }
 
 .custom-results-table {

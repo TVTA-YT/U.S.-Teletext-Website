@@ -1,11 +1,11 @@
 /* Created October 11, 2025, 02:26 */
 
-.nav-link {
+.nav-link:not(.scrollspy-nav-link) {
     position: relative;
     transition: color 0.1s ease-in;
 }
 
-.nav-link::after {
+.nav-link:not(.scrollspy-nav-link)::after {
     content: "";
     position: absolute;
     left: 0;
@@ -18,11 +18,11 @@
     transition: transform 0.3s ease;
 }
 
-.nav-link:hover::after {
+.nav-link:not(.scrollspy-nav-link):hover::after {
     transform: scaleX(1);
 }
 
-.nav-link:not(:hover)::after {
+.nav-link:not(.scrollspy-nav-link, :hover)::after {
     transform-origin: center;
     transform: scaleX(0);
 }
