@@ -1113,10 +1113,15 @@ async function handleApi(request, env) {
                 const banner = EXTRAVISION_PRELAUNCH_BANNERS[iaID];
 
                 return jsonResponse({
-                    sample: { date: row?.Date ?? null, service: row?.Service_Name ?? null, recovered_by: row?.Recovered_By ?? null },
                     title: row ? `${row.Service_Name} - ${row.Date}` : null,
                     contributor: row?.Recovered_By ?? null,
                     fileName: `${iaID}.${extension}`,
+                    // Same details the WST viewer gets inside an uncompressed JSON (compressed ones come without them)
+                    sample: {
+                        date: row?.Date ?? null,
+                        service: row?.Service_Name ?? null,
+                        recovered_by: row?.Recovered_By ?? null
+                    },
                     ...(banner && { bannerLight: banner.light, bannerDark: banner.dark ?? banner.light, bannerTitle: banner.title })
                 });
             }
@@ -1140,8 +1145,9 @@ async function handleApi(request, env) {
                 return new Response(object.body, { headers });
             }
 
-            // Compressed session JSONs (from the submission form) can be hundreds of MB, too big to open in the Worker.
-            // They're sent as stored; the viewer gets the sample details from ".../meta"
+            // Session JSONs from the submission form are stored gzip-compressed and can be hundreds of MB,
+            // too big to open in the Worker (128 MB of memory). They're sent as stored and the browser decompresses them.
+            // The sample details aren't added to these; the viewer gets them from "/api/teletext/<dataset>/<id>/meta"
             if (object.httpMetadata?.contentEncoding === "gzip") {
                 const headers = new Headers(corsHeader());
                 headers.set("content-encoding", "gzip");
@@ -1409,6 +1415,7 @@ export default {
 
     // Cron trigger (wrangler.jsonc "triggers"): publish queued submissions
     async scheduled(event, env, ctx) {
+        // Every minute: publish the next queued submission
         ctx.waitUntil(processSubmissionQueue(env, tables, { generateGalleryManifest }));
     }
 };

@@ -716,10 +716,12 @@ export async function processSubmissionQueue(env, tables, options = {}) {
         WHERE status = 'processing' AND updated_at < datetime('now', ?)
     `).bind(`-${STUCK_MINUTES} minutes`).run();
 
+    // Take turns: the one waiting longest goes next. A sample with a big gallery goes to the back after each batch of images,
+    // so it no longer holds up every sample submitted after it
     const next = await env.DB.prepare(`
         SELECT id FROM sample_submissions
         WHERE status = 'queued'
-        ORDER BY created_at
+        ORDER BY updated_at, created_at
         LIMIT 1
     `).first();
 
@@ -880,6 +882,14 @@ async function insertDatasetRow(env, dataset, submission, metadata, natId, thumb
         // Columns you set when approving (e.g. "Cleaned", or a different "Thumbnail")
         ...JSON.parse(submission.row_overrides || "{}")
     };
+
+    // Empty fields in NOT NULL columns (e.g. "Notes" in some tables): left out if the column has a default, otherwise saved as ""
+    const tableInfo = await env.DB.prepare(`PRAGMA table_info(${config.table})`).all();
+    for (const column of tableInfo.results ?? []) {
+        if (!column.notnull || (values[column.name] !== null && values[column.name] !== undefined)) continue;
+        if (column.dflt_value !== null) delete values[column.name];
+        else if (config.columns.includes(column.name)) values[column.name] = "";
+    }
 
     // Only the columns this table has
     const columns = config.columns.filter(column => values[column] !== undefined);
