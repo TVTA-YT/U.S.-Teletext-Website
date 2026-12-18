@@ -1,6 +1,9 @@
 "use strict";
 
 const CaptureDecoder = {
+    // In a squashed T34 capture, keep row-20-format columns 31-39 that match another transmission of their page (some may be junk)
+    keepSquashedMagazine4: false,
+
     // * onProgress (optional) is called with the share decoded so far, from 0 to 1
     async loadFile(name, bytes, onProgress) {
         if (name.endsWith(".json")) {
@@ -17,7 +20,21 @@ const CaptureDecoder = {
             return decodeT42(bytes, onProgress);
         }
 
-        throw new Error("Unsupported file type. Choose a T42 or JSON file.")
+        // A T34 capture is turned into T42 packets first (t34-decode.js): columns 32-39 from the extension packets, the "row 20"
+        // format of magazine 4 (and magazine 1 in 1981), and the last-byte repair of the 1993 capture
+        if (name.endsWith(".t34")) {
+            if (typeof convertT34ToT42 !== "function") {
+                throw new Error("t34-decode.js isn't loaded. Add it to the page next to t42-decoder.js to open T34 files.");
+            }
+            if (bytes.length % 34 !== 0) console.warn(`teletext editor: ${name} isn't a whole number of 34-byte packets; the leftover bytes are skipped.`);
+            const converted = convertT34ToT42(bytes, { keepSquashedMagazine4: CaptureDecoder.keepSquashedMagazine4 });
+            const decoded = await decodeT42(converted.t42, onProgress);
+            decoded.conversionMessages = converted.messages;
+            decoded.conversionStats = converted.stats;
+            return decoded;
+        }
+
+        throw new Error("Unsupported file type. Choose a T34, T42 or JSON file.")
     }
 };
 
@@ -908,6 +925,7 @@ const editorState = {
     removalSteps: [],                    // * Each removal's keys, newest last, so they can be restored one step at a time. Also logs entries removed from the list (pages to not be exported)
     checkedPageKeys: new Set(),          // * Entries ticked in the page list for "Remove checked"
     lastCheckedIndex: null,              // * For shift-click range selection
+    subpageOrder: new Map(),             // * Page number: entry keys of its subpages in the order set by hand (see moveSubpageTo)
     sportScreenSchemes: new Map(),       // * Entry key: { scheme, wholeFooter } of a subscription page that was unscrambled, to scramble it again the same way
     startingRows: [],                    // * The selected entry's final page before any editing, to highlight what's been changed
     editedPageRows: new Map(),           // * Entry key: its final final page that's kept when switching pages
@@ -949,6 +967,31 @@ function addControlCodeInfo() {
     return line;
 }
 
+// & The "Subpage" box for putting subpages in order by hand, added after the Subcode box when the page doesn't have one of its own
+// * To place it yourself: <input type="number" id="subpagePlace" min="1"> (a button with id="subpageOrderReset" puts the order back)
+function addSubpagePlaceControl() {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.id = "subpagePlace";
+    input.min = "1";
+    input.className = "form-control form-control-sm";
+    input.style.maxWidth = "5em";
+    input.setAttribute("aria-label", "Subpage place: change it to move this subpage");
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.id = "subpageOrderReset";
+    reset.className = "btn btn-sm btn-outline-secondary";
+    reset.textContent = "Reset order";
+    const label = document.createElement("label");
+    label.className = "d-flex align-items-center gap-2";
+    label.append("Subpage", input, reset);
+    const subcode = getElement("subcode");
+    const after = subcode?.closest("label, .mb-2, .mb-3, .col, div") ?? subcode;
+    if (after) after.after(label);
+    else document.body.append(label);
+    return input;
+}
+
 // & The "Show control codes" checkbox, added next to "Reveal concealed" when the page doesn't have one of its own
 // * To place it yourself, add <label><input type="checkbox" id="optControlCodes"> Show control codes</label> to the HTML
 function addControlCodesOption() {
@@ -984,6 +1027,7 @@ const elements = {
     cursorHexWithParity: getElement("curParity"),
     pageNumberInput: getElement("pageNum"),
     subcodeInput: getElement("subcode"),
+    subpagePlaceInput: getElement("subpagePlace") ?? addSubpagePlaceControl(),
     characterMap: getElement("charMap"),
     colorCodes: getElement("colorCodes"),
     highlightMissingOptions: getElement("optMissing"),
@@ -1489,17 +1533,23 @@ function addOddParityBit(byteValue) {
 
 const toHexString = byteValue => byteValue.toString(16).toUpperCase().padStart(2, "0");
 
+// & The subpage number shown and exported: the place set by hand when there is one, otherwise the editor's own number
+// * (Exports used "subpage" alone, so subpages put in order by hand came out with their old numbers and subcodes)
+const shownSubpage = page => page.orderPlace ?? page.subpage;
+const shownSubcode = page => page.orderedByHand ? subcodeForPlace(page.orderPlace) : page.subcode;
+
 // & Label for page, subpage, or page transmission
 function pageLabel(page) {
     let label = `P${page.number}`;
-    if (page.subcode) label += `/${page.subcode}`;
-    if (page.subpage) label += ` subpage ${page.subpage}`;
+    if (shownSubcode(page)) label += `/${shownSubcode(page)}`;
+    if (shownSubpage(page)) label += ` subpage ${shownSubpage(page)}`;
     if (page.transmission) label += ` #${page.transmission}`;
     return label;
 }
 
 // & How a subpage is named in the list: its subcode, or "Subpage 2" when it was separated by content
 function subpageName(page) {
+    if (page.orderPlace) return `Subpage ${page.orderPlace}`;
     if (!page.subpage) return page.subcode;
     const hasOwnSubcode = page.subcode && page.subcode !== "0000";
     return hasOwnSubcode ? `${page.subcode} · ${page.subpage}` : `Subpage ${page.subpage}`;
@@ -1613,7 +1663,7 @@ function fillListRow(row, pageIndex, { isSelected, isChecked, isEdited }) {
 
     let spokenLabel = `Page ${page.number}`;
     if (page.transmission) spokenLabel += `, transmission ${page.transmission}${page.subpage ? `, subpage ${page.subpage}` : ""}`;
-    else if (isSubpage) spokenLabel += `, ${page.subpage ? `subpage ${page.subpage}` : `subpage ${page.subcode}`}, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
+    else if (isSubpage) spokenLabel += `, ${shownSubpage(page) ? `subpage ${shownSubpage(page)}` : `subpage ${page.subcode}`}, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
     else spokenLabel += `, ${versionCount} version${versionCount > 1 ? "s" : ""}`;
     if (isEdited) spokenLabel += ", edited";
 
@@ -1761,6 +1811,17 @@ function renderInspector() {
     const comparedVersion = getComparedVersion();
     elements.pageNumberInput.value = getSelectedPage().number;
     elements.subcodeInput.value = comparedVersion.subcode ?? "";
+    const page = getSelectedPage();
+    const subpages = page.transmission ? [] : orderableSubpages(editorState.pages, page.number);
+    const subpageCount = subpages.length;
+    // Its place among its page number's subpages, as listed (which is also its number once put in order by hand)
+    if (document.activeElement !== elements.subpagePlaceInput) {
+        elements.subpagePlaceInput.value = subpageCount > 1 ? String(subpages.indexOf(page) + 1) : "";
+    }
+    elements.subpagePlaceInput.max = String(subpageCount);
+    elements.subpagePlaceInput.disabled = subpageCount < 2;
+    const resetButton = getElement("subpageOrderReset");
+    if (resetButton) resetButton.disabled = !editorState.subpageOrder.has(page.number);
     renderCursorDetails();
 }
 
@@ -2152,9 +2213,89 @@ function buildPageList() {
             }));
         });
 
-    // Hide removed entries
-    return allEntries.filter(page => !editorState.removedPageKeys.has(pageKey(page)));
+    // Hide removed entries, and put subpages in the order set by hand
+    return withSubpageOrder(allEntries.filter(page => !editorState.removedPageKeys.has(pageKey(page))));
 }
+
+// ! Subpage order set by hand
+// * The editor orders subpages by their counters (1/5, 2/5) and where they were broadcast. When that comes out wrong (a damaged or
+// * missing counter), a subpage can be given its place by hand. The order is kept by entry key, so it survives reopening saved work,
+// * and pages put in order this way are exported with subcodes 0001, 0002 and so on, in that order
+
+// & The entries that can be put in order: the subpages of one page number (single transmissions shown on their own aren't)
+const orderableSubpages = (pages, number) => pages.filter(page => page.number === number && !page.transmission);
+
+// & Apply the order set by hand: each page number's subpages take the places its subpages had, in the saved order, numbered 1, 2, 3...
+function withSubpageOrder(pages) {
+    if (editorState.subpageOrder.size === 0) return pages;
+    const result = pages.slice();
+    for (const [number, keys] of editorState.subpageOrder) {
+        const entries = orderableSubpages(result, number);
+        if (entries.length < 2) continue;
+        const places = entries.map(entry => result.indexOf(entry));
+        const position = entry => {
+            const index = keys.indexOf(pageKey(entry));
+            return index < 0 ? keys.length + entries.indexOf(entry) : index;   // subpages missing from the saved order go last
+        };
+        entries.slice().sort((first, second) => position(first) - position(second)).forEach((entry, index) => {
+            // The place is kept apart from "subpage": for entries told apart by their subcode rather than a subpageId, "subpage" is
+            // part of the entry's key (see pageKey), and changing it lost the entry (the editor jumped to the first page) and its edits
+            result[places[index]] = { ...entry, orderPlace: index + 1, orderedByHand: true };
+        });
+    }
+    return result;
+}
+
+// & Move the selected subpage to a place among its page number's subpages (1 = first). The subpage that had that place swaps with it
+function moveSubpageTo(place) {
+    const page = getSelectedPage();
+    if (!page || page.transmission) return;
+    const entries = orderableSubpages(editorState.pages, page.number);
+    if (entries.length < 2) {
+        announceStatus(`P${page.number} has only one subpage, so there's nothing to put in order.`);
+        return;
+    }
+    const target = Math.min(Math.max(1, Math.round(place)), entries.length);
+    const keys = entries.map(pageKey);
+    const from = keys.indexOf(pageKey(page));
+    if (from < 0 || from === target - 1) return;
+    [keys[from], keys[target - 1]] = [keys[target - 1], keys[from]];
+    editorState.subpageOrder.set(page.number, keys);
+    editorState.hasUnsavedChanges = true;
+
+    const selectedKey = pageKey(page);
+    editorState.pages = buildPageList();
+    selectPage(Math.max(0, editorState.pages.findIndex(entry => pageKey(entry) === selectedKey)));
+    announceStatus(`P${page.number}: moved to subpage ${target} of ${entries.length}. It will export with subcode ${subcodeForPlace(target)}.`);
+}
+
+// & For reopening work saved with the first version of hand-set subpage order: a key whose entry no longer exists, ending in "~n", is
+// & read as the key without it when that one belongs to an entry told apart by its subcode (no subpageId)
+function keyFixerForEarlierSubpageOrder() {
+    const entries = [...(editorState.groupedPages ?? []), ...(editorState.decodedPages ?? [])];
+    const keys = new Set(entries.map(pageKey));
+    const withoutSubpageId = new Set(entries.filter(entry => entry.subpageId === undefined && !entry.subpage).map(pageKey));
+    return key => {
+        if (keys.has(key)) return key;
+        const original = key.replace(/~\d+(\/[^/]*)$/, "$1");
+        return original !== key && withoutSubpageId.has(original) ? original : key;
+    };
+}
+
+// & Put a page number's subpages back in the editor's own order
+function resetSubpageOrder() {
+    const page = getSelectedPage();
+    if (!page || !editorState.subpageOrder.has(page.number)) return;
+    editorState.subpageOrder.delete(page.number);
+    editorState.hasUnsavedChanges = true;
+    const selectedKey = pageKey(page);
+    editorState.pages = buildPageList();
+    selectPage(Math.max(0, editorState.pages.findIndex(entry => pageKey(entry) === selectedKey)));
+    announceStatus(`P${page.number}: subpages are back in the editor's own order.`);
+}
+
+// & The subcode a subpage is exported with once put in order by hand: its place, as four digits (place 3 is 0003)
+const subcodeForPlace = place => String(place).padStart(4, "0");
 
 
 // & The final page an entry starts with before any editing
@@ -2400,6 +2541,201 @@ function splitByCounter(group) {
     return kept;
 }
 
+// ^ Splitting a subpage whose copies show different titles
+// * A title is one of the first rows, read as text. Columns of a changing time stamp ("0941", "1007") are left out, as are differences
+// * from reception damage, but two different digits in the same place ("PAGE 1", "PAGE 2") always mean different titles
+const TITLE_ROWS = [1, 2, 3];
+const TITLE_MIN_LETTERS = 8;            // a row needs this many letters in most copies to count as a title
+const TITLE_DAMAGE_SHARE = 0.3;         // titles that differ in no more than this share of their characters, scattered, are the same, damaged
+const TITLE_DIFFERENT_RUN = 4;          // titles that differ in this many characters in a row are different (damage can hit 3 in a row:
+// KOIN 1990-03-06 P132 "BASiNTBALS:" for "BASKETBALL:")
+const DIGIT_DIFFERENCE = Number.MAX_VALUE;   // titleDistance for titles that differ in a lone digit ("PAGE 1", "PAGE 2"); other clear differences are Infinity
+const TITLE_SPLIT_MIN_COPIES = 3;       // a title must be on at least this many copies to make a subpage of its own (fewer copies with a
+// different title are more likely damaged, and join the closest one, unless a digit differs)
+const TITLE_SPLIT_MIN_SHARE = 0.1;      // and this share of the subpage's copies (damage repeated on a few of hundreds of copies isn't a title)
+const TIME_STAMP_MIN_VALUES = 3;        // a digit column with at least this many different values is part of a changing number
+// * Only mostly blank pages are split this way: on a full page, a different title row usually comes with different text anyway, and
+// * splitting on it alone split full pages over small differences (1983 P307, an ad redrawn one column over)
+const TITLE_SPLIT_MAX_TEXT_ROWS = 10;   // rows (after the title rows) with text on the subpage's voted page
+const TITLE_ROW_MIN_TEXT = 4;           // letters or digits a row needs to count as having text
+
+let nextTitleSplit = 1;
+
+// & True if a row shows something: text or block graphics (a page of graphics, like a color test page, isn't blank)
+const hasRowContent = rowBytes => Boolean(rowBytes)
+    && rowBytes.filter(byteValue => (byteValue & SEVEN_BIT_MASK) > SPACE).length >= TITLE_ROW_MIN_TEXT;
+
+// & A row as text. Block graphics are left out (as spaces): their bytes read as letters and digits, but they're pictures, not titles
+function rowText(rowBytes) {
+    if (!rowBytes) return null;
+    let isGraphics = false;
+    return rowBytes.map(byteValue => {
+        const value = byteValue & SEVEN_BIT_MASK;
+        if (isAlphaColorCode(value)) isGraphics = false;
+        else if (isMosaicColorCode(value)) isGraphics = true;
+        return value < FIRST_PRINTABLE_BYTE || isGraphics ? " " : String.fromCharCode(value);
+    }).join("");
+}
+const isDigit = character => character >= "0" && character <= "9";
+
+// & True if a row reads like a title: nearly all of its characters are letters, digits, spaces and ordinary punctuation. The bytes of a
+// & data page (1987-10-28 P312) or a badly damaged row are scattered across every symbol, and aren't used as titles
+const TITLE_TEXT_SHARE = 0.85;
+const TITLE_MAX_WORD = 12;
+function looksLikeTitle(text) {
+    const characters = text.replace(/ /g, "");
+    if (!characters) return false;
+    if ((characters.match(/[A-Za-z0-9.,:;'&\/()\-]/g) ?? []).length / characters.length < TITLE_TEXT_SHARE) return false;
+
+    // Words: at least two runs of two or more letters, apart. A run of the alphabet (a character test page, 1987-10-28 P312 and
+    // P360, whose rows shift along by a letter every transmission) isn't a title
+    // Most of the letters must be in words of a normal length (the longest Reuters title word is "CONSOLIDATED", 12 letters)
+    const words = text.match(/[A-Za-z]+/g) ?? [];
+    const letters = words.join("").length;
+    const inWords = words.filter(word => word.length >= 2 && word.length <= TITLE_MAX_WORD).join("").length;
+    return words.filter(word => word.length >= 2 && word.length <= TITLE_MAX_WORD).length >= 2 && inWords >= letters * TITLE_TEXT_SHARE;
+}
+
+// & Columns of a title row to compare: those holding a changing number (a time stamp), and the digits next to them, are left out
+function titleColumns(texts) {
+    const digitShare = column => texts.filter(text => isDigit(text[column])).length / texts.length;
+    const values = column => new Set(texts.map(text => text[column]).filter(isDigit)).size;
+    const skipped = new Set();
+    for (let column = 0; column < COLUMN_COUNT; column++) {
+        if (digitShare(column) < 0.5 || values(column) < TIME_STAMP_MIN_VALUES || skipped.has(column)) continue;
+        for (let left = column; left >= 0 && digitShare(left) >= 0.5; left--) skipped.add(left);
+        for (let right = column; right < COLUMN_COUNT && digitShare(right) >= 0.5; right++) skipped.add(right);
+    }
+    return [...Array(COLUMN_COUNT).keys()].filter(column => !skipped.has(column));
+}
+
+// & How far apart two titles are: Infinity if a lone digit differs ("PAGE 1" and "PAGE 2"), otherwise the share of characters that differ
+// * Only columns where both titles have a character count: a blank in either is as likely to be a lost part of the row (columns 32-39
+// * come separately) as a real difference. Column 0 is left out too, as on some captures it holds filler (magazine 4's 0x55)
+function titleDistance(first, second, columns) {
+    const isLoneDigit = (text, column) => isDigit(text[column]) && !isDigit(text[column - 1] ?? " ") && !isDigit(text[column + 1] ?? " ")
+        && !/[A-Za-z]/.test(text[column - 1] ?? " ") && !/[A-Za-z]/.test(text[column + 1] ?? " ");
+    let differences = 0;
+    let characters = 0;
+    let run = 0;
+    let previousColumn = -2;
+    for (const column of columns) {
+        if (column === 0) continue;
+        const firstCharacter = first[column];
+        const secondCharacter = second[column];
+        if (firstCharacter === " " || secondCharacter === " ") continue;
+        characters++;
+        if (firstCharacter === secondCharacter) {
+            run = 0;
+            continue;
+        }
+        if (isLoneDigit(first, column) && isLoneDigit(second, column)) return DIGIT_DIFFERENCE;
+
+        // Reception damage hits a character here and there; a different word differs in several characters in a row ("NYSE-A", "AMEX-B")
+        run = column === previousColumn + 1 && run ? run + 1 : 1;
+        previousColumn = column;
+        if (run >= TITLE_DIFFERENT_RUN) return Infinity;
+        differences++;
+    }
+    return characters ? differences / characters : 0;
+}
+
+// & Split a subpage whose copies consistently show two or more different titles into one subpage per title
+// * Copies whose title is too damaged to place join the subpage with the closest title
+function splitByTitle(group) {
+    if (group.length < TITLE_SPLIT_MIN_COPIES * 2) return [group];
+    const votedRows = buildFinalPageFromVersions(group);
+    const textRows = votedRows.slice(TITLE_ROWS.at(-1) + 1, SPORTSCREEN_LAST_ROW + 1)
+        .filter(hasRowContent).length;
+    if (textRows > TITLE_SPLIT_MAX_TEXT_ROWS) return [group];
+
+    for (const rowNumber of TITLE_ROWS) {
+        const allTexts = group.map(version => rowText(version.rows[rowNumber]));
+        const present = allTexts.filter(Boolean);
+        const lettered = present.filter(text => (text.match(/[A-Za-z]/g) ?? []).length >= TITLE_MIN_LETTERS && looksLikeTitle(text));
+        if (lettered.length < TITLE_SPLIT_MIN_COPIES * 2) continue;   // copies whose title row is missing or blank go by their page
+        const columns = titleColumns(present);
+
+        // Titles with too few letters left once the time stamp is set aside (damaged, or only the time came through) aren't used to
+        // tell pages apart; those copies go with the page they're closest to
+        const letters = text => columns.filter(column => /[A-Za-z]/.test(text[column])).length;
+        const texts = allTexts.map(text => text && letters(text) >= TITLE_MIN_LETTERS && looksLikeTitle(text) ? text : null);
+
+        // Group the titles, most common first, each joining the first group it matches
+        const counts = new Map();
+        texts.filter(Boolean).forEach(text => counts.set(text, (counts.get(text) ?? 0) + 1));
+        const clusters = [];
+        [...counts].sort((first, second) => second[1] - first[1]).forEach(([text, count]) => {
+            const cluster = clusters.find(candidate => titleDistance(candidate.title, text, columns) <= TITLE_DAMAGE_SHARE);
+            if (cluster) cluster.count += count;
+            else clusters.push({ title: text, count });
+        });
+        // A title seen on a small share of copies still counts when it's clearly a different one (a different word, not scattered damage)
+        let kept = [];
+        clusters.forEach(cluster => {
+            if (cluster.count < TITLE_SPLIT_MIN_COPIES) return;
+            const isClearlyDifferent = kept.every(other => titleDistance(other.title, cluster.title, columns) >= DIGIT_DIFFERENCE
+                || titleDistance(other.title, cluster.title, columns) === Infinity);
+            if (cluster.count >= group.length * TITLE_SPLIT_MIN_SHARE || isClearlyDifferent) kept.push(cluster);
+        });
+        if (kept.length < 2) continue;
+
+        // A single copy whose title differs from every other only in a digit ("PAGE 2" among "PAGE 1") is a page of its own too.
+        // (Single copies with any clearly different title were tried too: on data pages, where every copy reads differently, that made
+        // a subpage of nearly every copy)
+        kept = kept.concat(clusters.filter(cluster => cluster.count < TITLE_SPLIT_MIN_COPIES
+            && kept.every(other => titleDistance(other.title, cluster.title, columns) === DIGIT_DIFFERENCE)));
+
+        // Each copy goes with its title's group, or the closest one; a copy without the row goes with the closest page
+        const parts = kept.map(() => []);
+        const unplaced = [];
+        group.forEach((version, index) => {
+            const text = texts[index];
+            if (!text) {
+                unplaced.push(version);
+                return;
+            }
+            let best = 0;
+            let bestDistance = Infinity;
+            kept.forEach((cluster, clusterIndex) => {
+                const distance = titleDistance(cluster.title, text, columns);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = clusterIndex;
+                }
+            });
+            if (bestDistance === Infinity) unplaced.push(version);
+            else parts[best].push(version);
+        });
+        const votedParts = parts.map(part => ({ rows: buildFinalPageFromVersions(part) }));
+        unplaced.forEach(version => {
+            let best = 0;
+            let bestDifference = Infinity;
+            votedParts.forEach((votedPart, index) => {
+                const difference = differenceRate(votedPart, version);
+                if (difference !== null && difference < bestDifference) {
+                    bestDifference = difference;
+                    best = index;
+                }
+            });
+            parts[best].push(version);
+        });
+
+        // Remembered, so the merge that follows doesn't put them back together
+        const split = nextTitleSplit++;
+        parts.forEach((part, index) => { part.titleSplit = { split, index }; });
+        return parts;
+    }
+    return [group];
+}
+
+// & True if two subpages came from one subpage split by title, so they're never merged back together
+// * (Two broader versions were tried and dropped: keeping apart any mostly blank subpages whose titles differ split data pages and
+// * pages with many lost rows over a line of noise, 1987-10-28 P312 into about 90 entries; putting together mostly blank subpages
+// * whose titles match merged 46 different 1983 P410 stories that share only the "UPI CABLE NEWS SERVICE" masthead)
+const titlesDiffer = (first, second) => Boolean(first.titleSplit && second.titleSplit
+    && first.titleSplit.split === second.titleSplit.split && first.titleSplit.index !== second.titleSplit.index);
+
 // True if a transmission received at least one display row (rows 1–24), not just a header
 const hasDisplayRows = version => version.rows.slice(1).some(Boolean);
 
@@ -2443,6 +2779,12 @@ const BLEND_MIN_MINORITY = 0.2;         // A copy taking at least this share fro
 // ^ Only take over on pages where each copy's closest match typically differs by at least this much
 // * 1990 KOIN P114/P120/P133/P134: 0.25-0.35. 1983 WTBS: usually 0.003 and never more than 0.17, where this would split pages that have no subpages
 const BLEND_NOISY_PAGE = 0.2;
+
+// ^ And only where the usual grouping puts most copies in a few big groups: a group of at least BLEND_BIG_GROUP_SHARE of the copies is
+// ^ big, and at least BLEND_COPIES_IN_BIG_GROUPS of the copies must be in one (KOIN 1990-03-06 P114, P120, P133, P134: 0.64 to 0.96;
+// ^ 1983-04-24 WTBS P410: 0; P473: 0.42)
+const BLEND_BIG_GROUP_SHARE = 0.1;
+const BLEND_COPIES_IN_BIG_GROUPS = 0.6;
 
 function findSubpagesInBlendedCopies(versions, noiseLevel) {
     if (versions.length < BLEND_MIN_VERSIONS || noiseLevel < BLEND_NOISY_PAGE) return null;
@@ -2610,13 +2952,8 @@ function groupVersionsBySubpage(versions) {
     if (closestDifferences.length === 0) return [versions];
     const noiseLevel = closestDifferences[Math.floor(closestDifferences.length / 2)];
 
-    // Badly damaged pages, where copies mix subpages together
+    // Badly damaged pages, where copies mix subpages together (used or not once the usual grouping is done, below)
     const fromBlends = findSubpagesInBlendedCopies(versions, noiseLevel);
-    if (fromBlends) {
-        return fromBlends
-            .map(group => group.sort((first, second) => first.transmissionNumber - second.transmissionNumber))
-            .sort((first, second) => first[0].transmissionNumber - second[0].transmissionNumber);
-    }
 
     // Merge anything within a couple of times the noise level (a clean capture merges only exact matches)
     const mergeLimit = Math.min(MAX_MERGE_DIFFERENCE, Math.max(MIN_MERGE_DIFFERENCE, noiseLevel * 2.5 + 0.002));
@@ -2723,6 +3060,10 @@ function groupVersionsBySubpage(versions) {
     // Subpages that differ only by their counter and a word or two (1982 WTBS Keyfax P857: 4/6 and 5/6 are one quiz, "50 seconds" then "25 seconds") come out of the clustering as one
     subpages = subpages.flatMap(splitByCounter);
 
+    // Pages that are mostly blank and differ only by their title come out of the clustering as one too
+    // (1983-07-15 Keyfax P473: Reuters' NYSE and AMEX "Most Actives" and "Largest Pct Change" pages)
+    subpages = subpages.flatMap(splitByTitle);
+
     // Subpages must actually have different text content.
     // * Noise, missing rows, or a lost last 8 columns can split one page into several groups that read the same once each is voted, so merge any that do
     const votedSubpages = subpages.map(group => ({ rows: buildFinalPageFromVersions(group) }));
@@ -2731,7 +3072,7 @@ function groupVersionsBySubpage(versions) {
         for (let first = 0; first < subpages.length; first++) {
             for (let second = first + 1; second < subpages.length; second++) {
                 // * Groups with no rows in common (partial transmissions, as on P287) can't disagree, so they count as the same
-                let difference = countersDiffer(votedSubpages[first].rows, votedSubpages[second].rows)
+                let difference = countersDiffer(votedSubpages[first].rows, votedSubpages[second].rows) || titlesDiffer(subpages[first], subpages[second])
                     ? 1
                     : differenceRate(votedSubpages[first], votedSubpages[second]) ?? 0;
                 if (difference < SAME_COUNTER_MERGE_LIMIT && countersMatch(votedSubpages[first].rows, votedSubpages[second].rows)) difference = 0;
@@ -2739,10 +3080,26 @@ function groupVersionsBySubpage(versions) {
             }
         }
         if (closest.difference >= DIFFERENT_SUBPAGE_LIMIT) break;
-        subpages[closest.first] = subpages[closest.first].concat(subpages[closest.second]);
+        const merged = subpages[closest.first].concat(subpages[closest.second]);
+        merged.titleSplit = subpages[closest.first].titleSplit ?? subpages[closest.second].titleSplit;   // still kept apart from its split's other parts
+        subpages[closest.first] = merged;
         subpages.splice(closest.second, 1);
         votedSubpages[closest.first] = { rows: buildFinalPageFromVersions(subpages[closest.first]) };
         votedSubpages.splice(closest.second, 1);
+    }
+
+    // The merge can put a page split off by title together with copies of another title that couldn't be told apart before
+    // (their titles were too damaged to read on their own), so split once more
+    subpages = subpages.flatMap(splitByTitle);
+
+    // Blended copies come from a page with a few subpages, each sent many times, so the usual grouping finds a few big groups (plus
+    // scraps). A page with many stories each sent only a few times (1983-04-24 WTBS P410, 119 copies of about 40 UPI stories) is noisy
+    // in the same way but isn't blended, and the blend search, which finds at most a handful of subpages, would lump its stories
+    // together. So the blend search's answer is only used when most copies are in big groups
+    if (fromBlends) {
+        const inBigGroups = subpages.filter(group => group.length >= versions.length * BLEND_BIG_GROUP_SHARE)
+            .reduce((total, group) => total + group.length, 0);
+        if (inBigGroups >= versions.length * BLEND_COPIES_IN_BIG_GROUPS) subpages = fromBlends;
     }
 
     // First-seen subpage first, and each subpage's transmissions in the order they were received
@@ -3389,6 +3746,7 @@ async function loadPages(decodedPages, { separatedTransmissions = [], unattribut
     editorState.removedPageKeys.clear();
     editorState.removalSteps = [];
     editorState.sportScreenSchemes.clear();
+    editorState.subpageOrder.clear();
     editorState.editedPageRows.clear();
     editorState.importedPages.clear();
     editorState.rowsFromOtherSamples.clear();
@@ -4094,12 +4452,12 @@ function exportAllPagesAsJSON() {
         const sourceVersion = page.versions[page.baseVersionIndex ?? 0];
         const exportedPage = {
             page: page.number,
-            subcode: page.subcode ?? sourceVersion.subcode ?? "",
+            subcode: shownSubcode(page) ?? sourceVersion.subcode ?? "",
             flags: votedFlagsFor(page),
             edited: editorState.editedPageRows.has(key),
             rows: editorState.editedPageRows.get(key) ?? startingRowsFor(page)
         };
-        if (page.subpage) exportedPage.subpage = page.subpage;
+        if (shownSubpage(page)) exportedPage.subpage = shownSubpage(page);
         if (page.transmission) exportedPage.transmission = page.transmission;
 
         // A page imported from another sample says where from, so the archive shows it wasn't rebuilt from this broadcast
@@ -4186,7 +4544,7 @@ const rowColumns = (rowBytes, firstColumn, lastColumn) => Array.from({ length: l
 function pagesForCapture() {
     return editorState.pages.map(page => ({
         number: page.number,
-        subcode: page.subcode ?? page.versions[page.baseVersionIndex ?? 0].subcode ?? "0000",
+        subcode: page.orderedByHand ? subcodeForPlace(page.orderPlace) : page.subcode ?? page.versions[page.baseVersionIndex ?? 0].subcode ?? "0000",
         flags: votedFlagsFor(page),
         rows: editorState.editedPageRows.get(pageKey(page)) ?? startingRowsFor(page)
     }));
@@ -4288,6 +4646,7 @@ function saveSession() {
         removalSteps: editorState.removalSteps,
         // Pages unscrambled in the editor, and how, so they can be scrambled again the same way after reopening (the later key, or letter-swap)
         unscrambledPages: Object.fromEntries(editorState.sportScreenSchemes),
+        subpageOrder: Object.fromEntries(editorState.subpageOrder),
         editedPageRows: Object.fromEntries(
             [...editorState.editedPageRows].map(([key, rows]) => [key, rows.map(rowToHex)])),
         importedPages: Object.fromEntries(editorState.importedPages),
@@ -4391,8 +4750,21 @@ async function restoreSession(session, onProgress) {
     }));
     await loadPages(pages, { separatedTransmissions: session.separatedTransmissions ?? [], unattributed, onProgress });
 
+    // Work saved with the first version of hand-set subpage order can hold keys like "120/0001~3/all" for an entry whose key is
+    // "120/0001/all" (putting subpages in order changed the key of entries told apart by their subcode). Put those back
+    const fixKey = keyFixerForEarlierSubpageOrder();
+    session.removedPageKeys = session.removedPageKeys?.map(fixKey);
+    session.selectedKey = session.selectedKey && fixKey(session.selectedKey);
+    for (const field of ["unscrambledPages", "importedPages", "rowsFromOtherSamples", "editedPageRows"]) {
+        if (session[field]) session[field] = Object.fromEntries(Object.entries(session[field]).map(([key, value]) => [fixKey(key), value]));
+    }
+    if (session.subpageOrder) {
+        session.subpageOrder = Object.fromEntries(Object.entries(session.subpageOrder).map(([number, keys]) => [number, keys.map(fixKey)]));
+    }
+
     session.removedPageKeys?.forEach(key => editorState.removedPageKeys.add(key));
     Object.entries(session.unscrambledPages ?? {}).forEach(([key, how]) => editorState.sportScreenSchemes.set(key, how));
+    Object.entries(session.subpageOrder ?? {}).forEach(([number, keys]) => editorState.subpageOrder.set(number, keys));
     Object.entries(session.importedPages ?? {}).forEach(([key, source]) => editorState.importedPages.set(key, source));
     Object.entries(session.rowsFromOtherSamples ?? {}).forEach(([key, rows]) => {
         editorState.rowsFromOtherSamples.set(key, new Map(Object.entries(rows).map(([rowNumber, source]) => [Number(rowNumber), source])));
@@ -4723,6 +5095,12 @@ function hideProgress() {
     progressBox.hidden = true;
 }
 
+// The open dialog offers T34 captures too
+{
+    const accepted = (elements.fileInput.accept || ".t42,.json").split(",").map(type => type.trim()).filter(Boolean);
+    if (!accepted.includes(".t34")) elements.fileInput.accept = [".t34", ...accepted].join(",");
+}
+
 elements.fileInput.addEventListener("change", async event => {
     const chosenFile = event.target.files[0];
     if (!chosenFile) return;
@@ -4810,6 +5188,8 @@ elements.fileInput.addEventListener("change", async event => {
         summary += ` Skipped ${damagedAddresses} damaged packet(s) and ${damagedHeaders} damaged header(s); ${parityErrors} byte(s) failed the parity check.`;
         if (rowsAfterMissedHeader) summary += ` Left out ${rowsAfterMissedHeader} row(s) that arrived after a missed header (they belong to the next page).`;
     }
+    // What the T34 decoder did, e.g. magazine 4's "row 20" packets or the 1993 last-byte repair
+    if (decoded.conversionMessages?.length) summary += ` From T34: ${decoded.conversionMessages.join(" ")}`;
     if (editorState.decoderIsOutdated) {
         summary += " Note: t42-decoder.js is out of date, so some fixes are missing. Replace it with the copy that came with this editor.";
     }
@@ -4827,6 +5207,11 @@ elements.pageFilter.addEventListener("input", renderPageList);
 elements.highlightMissingOptions.addEventListener("change", renderEverything);
 elements.revealOption.addEventListener("change", renderEverything);
 elements.controlCodesOption.addEventListener("change", renderEverything);
+elements.subpagePlaceInput.addEventListener("change", () => {
+    const place = Number(elements.subpagePlaceInput.value);
+    if (Number.isFinite(place) && place >= 1) moveSubpageTo(place);
+});
+getElement("subpageOrderReset")?.addEventListener("click", resetSubpageOrder);
 elements.spellingOption?.addEventListener("change", () => { if (editorState.selectedPageIndex >= 0) renderPageViews(); });
 
 // Either switch rebuilds the page list and stays on the same page number

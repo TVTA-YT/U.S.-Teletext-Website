@@ -237,6 +237,22 @@ async function openSample({ service, sample }) {
         if (!response.ok) throw new Error(`The server responded with ${response.status}.`);
         const data = await response.json();
 
+        // Compressed session JSONs (from the submission form) don't include the sample details; get them from ".../meta"
+        if (!data.sample) {
+            try {
+                const meta = await fetch(`${PAGES_API_BASE}/${encodeURIComponent(service)}/${encodeURIComponent(sample)}/meta`);
+                if (meta.ok) data.sample = (await meta.json()).sample;
+            } catch {
+                // Not fatal: the title falls back to the service name
+            }
+        }
+
+        // The image heading banner to show is determined by the dataset key (e.g. "electra", "keyfax", etc.)
+        showServiceBanner(service);
+
+        // The sample title, sample date, and sample contributor come from R2
+        showSampleDetails(data.sample, service);
+
         // The image heading banner to show is determined by the dataset key (e.g. "electra", "keyfax", etc.)
         showServiceBanner(service);
 

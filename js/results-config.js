@@ -196,8 +196,8 @@ const RESULTS_CONFIG = {
         pageTitle: "ExtraVision Results",
         description: "View available samples from the CBS ExtraVision teletext service.",
         banner: {
-            light: "../images/banners/light/CBS-ExtraVision_light.png",
-            dark: "../images/banners/dark/CBS-ExtraVision.png",
+            light: "../images/banners/light/ExtraVision_light.png",
+            dark: "../images/banners/dark/ExtraVision.png",
         },
         formPage: "extravision.html",
         render: {

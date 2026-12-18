@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         datavizion: "DaTaVizion",
         edutel: "Edutel",
         electra: "Electra",
-        extravision: "CBS-ExtraVision",
+        extravision: "ExtraVision",
         gemstar: "Gemstar",
         iptvAgids: "IPTV-AGIDS",
         kcet: "KCET-Newsline",

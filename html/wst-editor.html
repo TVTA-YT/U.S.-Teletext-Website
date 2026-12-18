@@ -4,11 +4,11 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="description" content="Edit a T42 WST teletext stream to produce a clean export of all pages." />
+        <meta name="description" content="Edit a T34 or T42 WST teletext stream to produce a clean export of all pages." />
         <!-- Open Graph URLs -->
         <meta property="og:type" content="website" />
         <meta property="og:title" content="North American Teletext Archive - WST Teletext Editor" />
-        <meta property="og:description" content="Edit a converted T34 (T42) WST teletext stream to produce a clean export of all pages." />
+        <meta property="og:description" content="Edit a T34 or T42 WST teletext stream to produce a clean export of all pages." />
         <meta property="og:url" content="https://nateletext.com/html/wst-editor.html" />
         <meta property="og:image" content="https://nateletext.com/images/og-site-image.png" />
         <meta property="og:image:alt" content="North American Teletext Archive" />
@@ -57,6 +57,13 @@
 
             .btn {
                 border-radius: 24px;
+            }
+
+            /* Keep menus above the sticky status bar, and scroll long ones instead of running off-screen */
+            .dropdown-menu {
+                z-index: 1040;
+                max-height: calc(100vh - 6rem);
+                overflow-y: auto;
             }
         </style>
     </head>
@@ -265,7 +272,7 @@
             <!-- * PRIMARY CONTAINER -->
             <div class="container">
                 <p class="text-center">
-                    Use the editor below to edit the found pages in the converted T34 (T42) file. For help, refer to the guide below.
+                    Use the editor below to edit the found pages in a T34 or T42 file. For help, refer to the guide below.
                 </p>
                 <div class="text-center pb-4">
                     <button
@@ -277,7 +284,7 @@
                         role="dialog"
                         style="background-color: #fe3838; color: #fff"
                     >
-                        T42 Teletext Editor Guide
+                        WST Teletext Editor Guide
                     </button>
                 </div>
                 <p id="teletext-editor-notice">
@@ -294,37 +301,32 @@
                     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                         <div class="modal-content">
                             <div class="modal-header">
-                                <h2 class="modal-title h3" id="teletextEditorGuideLabel">Using the T42 Teletext Editor</h2>
+                                <h2 class="modal-title h3" id="teletextEditorGuideLabel">Using the WST Teletext Editor</h2>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body">
                                 <p>
-                                    Welcome to the T42 Teletext Editor! This guide will help teach you how to use this editor to clean up
+                                    Welcome to the WST Teletext Editor! This guide will help teach you how to use this editor to clean up
                                     teletext pages.
                                 </p>
                                 <hr aria-hidden="true" />
                                 <section id="getting-started">
                                     <h2 class="h4">Getting Started</h2>
                                     <p>
-                                        To get started, you must first convert your T34 NTSC WST file to a T42 PAL WST file. The code use
-                                        for this editor is based on an existing teletext editor used for the Teletext Archive website; the
-                                        GitHub repository is <a href="https://github.com/grim-fandango/teletext-recovery-editor">here</a>.
-                                        To convert your T34 to T32, simply use the C# (C-Sharp) script found
-                                        <a href="https://github.com/TVTA-YT/NTSC-WST-Teletext-Resources/releases">here</a>. If you want to
-                                        save your work for later editing, click the "Save Work" file. A JSON file will be exported and
-                                        saved. To continue where you left off, simply import that JSON file into the editor.
+                                        To get started, just import an existing T34 (NTSC) or T42 (PAL) WST file. If you want to save your
+                                        work for later editing, click the "Save Work" file. A JSON file will be exported and saved. To
+                                        continue where you left off, simply import that JSON file into the editor.
                                     </p>
                                 </section>
                                 <hr aria-hidden="true" />
                                 <section id="actions">
                                     <h2 class="h4">Actions</h2>
                                     <section id="open-t42_open-session-json">
-                                        <h2 class="h5">Open T42/Session JSON File</h2>
-                                        <h2 class="h6">Open T42</h2>
+                                        <h2 class="h5">Open T34/T42/Session JSON File</h2>
+                                        <h2 class="h6">Open T34/T42</h2>
                                         <p>
-                                            After the conversion, a new T42 file will be produced. When you have this file, use the "Open
-                                            T42/Session JSON File" button to select it. The editor will populate with all the pages found in
-                                            the teletext stream.
+                                            To open a file in the editor, use the "Open WST/Session JSON File" button to select it. The
+                                            editor will populate with all the pages found in the teletext stream.
                                         </p>
                                         <h2 class="h6">Open Session JSON</h2>
                                         <p>
@@ -343,7 +345,7 @@
                                     <h2 class="h5">Export</h2>
                                     <h2 class="h6">All pages as JSON</h2>
                                     <p>
-                                        When you have finished making all the edits you wanted to make, click this option to genreate the
+                                        When you have finished making all the edits you wanted to make, click this option to generate the
                                         final JSON file that will be used with the teletext viewer.
                                         <strong>
                                             It is recommended that you also export the session JSON file for safe keeping in case you want
@@ -625,9 +627,9 @@
                     aria-label="Editor tools"
                 >
                     <button type="button" class="btn btn-sm" data-action="open" style="background-color: #33c5ff; color: #000">
-                        <i class="bi bi-folder2-open" aria-hidden="true"></i> Open T42/Session JSON File
+                        <i class="bi bi-folder2-open" aria-hidden="true"></i> Open WST/Session JSON File
                     </button>
-                    <input type="file" id="fileInput" accept=".t42,.json" hidden />
+                    <input type="file" id="fileInput" accept=".t34,.t42,.json" hidden />
                     <button type="button" class="btn btn-sm" data-action="save-session" style="background-color: #e882ff; color: #000">
                         <i class="bi bi-save" aria-hidden="true"></i> Save Work
                     </button>
@@ -1053,6 +1055,7 @@
         </footer>
         <script src="../js/color-modes.js"></script>
         <script src="../js/wst-editor.js"></script>
+        <script src="../js/t34-decode.js"></script>
         <script src="../js/t42-decode.js"></script>
     </body>
 </html>

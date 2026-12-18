@@ -1,11 +1,14 @@
 // Magic link login routes (/api/auth/*)
-import { handleAuth, handleAdmin } from "../../js/auth.js";
+import { handleAuth, handleAdmin, getSessionUser } from "../../js/auth.js";
 
 // Teletext News routes (/api/news, /api/admin/news*)
 import { handleNews } from "./news.js";
 
 // Submission form proxy (/api/submit). This will check Cloudflare Turnstile and file types, then forward to Formspree
 import { handleSubmit } from "../../js/submit.js";
+
+// Automated sample submissions (/api/submissions*, /api/admin/sample-submissions*) and the cron job that publishes them
+import { handleSubmissions, processSubmissionQueue } from "./submissions.js";
 
 // ^ Show new records for 7 days
 const NEW_WINDOW_DAYS = 7;
@@ -701,7 +704,7 @@ async function getRecentViewableSamples(env) {
 const GALLERY_TABLES = ["Acquire", "DaTaVizion", "Edutel", "Electra", "ExtraVision", "Keyfax", "NBC_Teletext", "SSS_Teletext", "Virtext", "Wis_Infotext_Teletext"];
 
 // ^ Accepted names: Record-3-12-v1 (NABTS), Page-100-2 (WST), and editor exports such as 100_0000, 100_0000_v1m P100-0000, P110-0000-subpage-1 or Page-101-0000-version-1-of-7
-const GALLERY_FILE_PATTERN = /^(?:Record-\d+-\d+(?:-\d+)?-v[A-Za-z0-9]+(?:-\d+)?|Page-\d+-\d+|(?:P|Page-)\d{3}-[0-9A-F]{4}(?:-subpage-\d+)?(?:-version-\d+-of-\d+)?|\d{3}_[0-9A-F]{4}(?:_v\d+)?)\.(?:png|jpg|jpeg|gif)$/i;
+const GALLERY_FILE_PATTERN = /^(?:Record-\d+-\d+(?:-\d+)?-v[A-Za-z0-9]+(?:-\d+)?|Page-\d+-\d+|(?:P|Page-)\d{3}-[0-9A-F]{4}(?:-subpage-\d+)?(?:-version-\d+-of-\d+)?|\d{3}_[0-9A-F]{4}(?:_v\d+[a-z]?)?)\.(?:png|jpg|jpeg|gif)$/i;
 const GALLERY_ZIP_PATTERN = /\.zip$/i;
 
 // ^ Gallery images live in the GALLERY bucket under "gallery-images/<IA ID>/..." and are served at "/files/gallery-images/..."
@@ -1110,6 +1113,7 @@ async function handleApi(request, env) {
                 const banner = EXTRAVISION_PRELAUNCH_BANNERS[iaID];
 
                 return jsonResponse({
+                    sample: { date: row?.Date ?? null, service: row?.Service_Name ?? null, recovered_by: row?.Recovered_By ?? null },
                     title: row ? `${row.Service_Name} - ${row.Date}` : null,
                     contributor: row?.Recovered_By ?? null,
                     fileName: `${iaID}.${extension}`,
@@ -1134,6 +1138,15 @@ async function handleApi(request, env) {
                 const headers = new Headers(corsHeader());
                 headers.set("content-type", "application/octet-stream");
                 return new Response(object.body, { headers });
+            }
+
+            // Compressed session JSONs (from the submission form) can be hundreds of MB, too big to open in the Worker.
+            // They're sent as stored; the viewer gets the sample details from ".../meta"
+            if (object.httpMetadata?.contentEncoding === "gzip") {
+                const headers = new Headers(corsHeader());
+                headers.set("content-encoding", "gzip");
+                headers.set("cache-control", "public, max-age=3600");
+                return new Response(object.body, { headers, encodeBody: "manual" });
             }
 
             const pages = await object.json();
@@ -1305,6 +1318,15 @@ export default {
             return handleSubmit(request, env);
         }
 
+        // Automated submissions. Checked before handleAdmin() and handleApi(), which don't know these routes
+        const submissionResponse = await handleSubmissions(request, env, ctx, tables, {
+            galleryFilePattern: GALLERY_FILE_PATTERN,
+
+            // Signed-in admin accounts (the same accounts that can open admin.html)
+            isAdmin: async (request, env) => (await getSessionUser(request, env))?.is_admin === 1
+        });
+        if (submissionResponse) return submissionResponse;
+
         // Login routes are checked first, because handleApi(), again, only accepts GET requests
         if (url.pathname.startsWith("/api/auth/")) {
             const response = await handleAuth(request, env, tables);
@@ -1383,5 +1405,10 @@ export default {
         }
 
         return new Response("Not found", { status: 404 });
+    },
+
+    // Cron trigger (wrangler.jsonc "triggers"): publish queued submissions
+    async scheduled(event, env, ctx) {
+        ctx.waitUntil(processSubmissionQueue(env, tables, { generateGalleryManifest }));
     }
 };

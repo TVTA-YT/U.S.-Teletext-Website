@@ -364,20 +364,17 @@
                             <label for="date" class="form-label">Select a date</label>
                             <input type="date" name="date" id="date" class="form-control" required />
                         </div>
-                        <div class="mb-3">
-                            <label for="programTitle" class="form-label">
-                                <span aria-hidden="true">Enter program title(s) <i>(enclose multiple in parenthesis)</i></span>
-                                <span class="visually-hidden">Enter program title or titles</span>
-                            </label>
-                            <input
-                                type="text"
-                                name="programTitle"
-                                id="programTitle"
-                                class="form-control"
-                                placeholder="e.g. (Program 1, Program 2)"
-                                required
-                            />
-                        </div>
+                        <fieldset class="mb-3" aria-describedby="programTitleHelp">
+                            <legend class="form-label fs-6 mb-2">Program title(s)</legend>
+                            <div id="program-title-list"></div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="add-program-btn">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add another program
+                            </button>
+                            <input type="hidden" name="programTitle" id="programTitle" />
+                            <div id="programTitleHelp" class="form-text text-primary">
+                                One program per box. Press Enter or "Add another program" to enter the next program title.
+                            </div>
+                        </fieldset>
                         <div class="mb-3">
                             <label for="tapeType" class="form-label">Select a tape format</label>
                             <select name="tapeType" id="tapeType" class="form-select tape-select" required>
@@ -404,10 +401,21 @@
                                 </optgroup>
                             </select>
                         </div>
-                        <div class="alert alert-danger text-center">
-                            <div class="alert-heading fs-4 fw-bold"><i class="bi bi-exclamation-circle-fill"></i> T34 Notice</div>
-                            We recommend submitting unsquashed T34s for WST samples. To export in Decode-Orc, right-click the "Teletext"
-                            sink, click "Edit Parameters," and unchecked "Combine repeated rows."
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="alert alert-danger text-center">
+                                    <div class="alert-heading fs-4 fw-bold"><i class="bi bi-exclamation-circle-fill"></i> T34 Notice</div>
+                                    We recommend submitting unsquashed T34s for WST samples. To export in Decode-Orc, right-click the
+                                    "Teletext" sink, click "Edit Parameters," and unchecked "Combine repeated rows."
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="alert alert-primary text-center">
+                                    <div class="alert-heading fs-4 fw-bold">NEW</div>
+                                    Decode T33 files in-browser using <a href="t33-decode.html" class="fw-bold">this</a> page. This decoder
+                                    will export a final, ready-to-upload ZIP file that includes the T33 file and exported PNG and SVG files.
+                                </div>
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label for="submissionFile" class="form-label">
@@ -440,8 +448,60 @@
                                 ></textarea>
                             </div>
                         </div>
+                        <div class="d-none" id="teletext-file-submission">
+                            <div class="form-check mb-3 d-none" id="noJsonWrap">
+                                <input class="form-check-input" type="checkbox" name="noJson" id="noJson" aria-describedby="noJsonHelp" />
+                                <label class="form-check-label" for="noJson">I don't have a "final" JSON (send the T34 instead)</label>
+                                <div id="noJsonHelp" class="form-text">
+                                    The "final" JSON will be made from your T34. The sample is reviewed before it's added.
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="rawFile" class="form-label">Raw teletext stream (T33/T34)</label>
+                                <input
+                                    type="file"
+                                    name="rawFile"
+                                    class="form-control"
+                                    id="rawFile"
+                                    accept=".t33, .t34"
+                                    aria-describedby="rawFileHelp"
+                                />
+                                <div id="rawFileHelp" class="form-text">Up to 95 MB.</div>
+                            </div>
+                            <!-- WST samples only (shown by add-new-form.js) -->
+                            <div class="form-check mb-3 d-none" id="noJsonWrap">
+                                <input class="form-check-input" type="checkbox" name="noJson" id="noJson" aria-describedby="noJsonHelp" />
+                                <label class="form-check-label" for="noJson">I don't have a JSON (send the T34 instead)</label>
+                                <div id="noJsonHelp" class="form-text">
+                                    The final pages JSON will be made from your T34, so the sample is reviewed before it's added to the
+                                    site.
+                                </div>
+                            </div>
+                            <div class="mb-3 d-none" id="jsonTypeWrap">
+                                <label for="jsonType" class="form-label">Which JSON is this?</label>
+                                <select class="form-select" name="jsonType" id="jsonType" aria-describedby="jsonTypeHelp">
+                                    <option value="pages" selected>Final pages JSON</option>
+                                    <option value="session">Session JSON</option>
+                                </select>
+                                <ul id="jsonTypeHelp" class="form-text ps-3 mb-0 mt-1">
+                                    <li>
+                                        <strong>"Final" JSON:</strong> the finished pages exported from the WST Teletext Editor. This is the
+                                        file the site's viewer uses.
+                                    </li>
+                                    <li>
+                                        <strong>Session JSON:</strong> the editor's working file, saved so the pages can be reopened and
+                                        cleaned up later. The viewer can't open it; the final pages are exported from it during a review
+                                        before the sample is added. This file isn't published.
+                                    </li>
+                                </ul>
+                            </div>
+                            <div class="mb-3">
+                                <label for="zipFile" class="form-label">Decoded sample (ZIP file)</label>
+                                <input type="file" name="zipFile" class="form-control" id="zipFile" accept=".zip" />
+                                <div id="zipFileHelp" class="form-text">Up to 95 MB.</div>
+                            </div>
+                        </div>
                     </div>
-
                     <button type="button" class="btn btn-outline-primary form-control mb-4" id="add-sample-btn">Add to List</button>
                     <div class="mb-4" id="samples-summary"></div>
                     <div id="hidden-fields-container"></div>
@@ -577,6 +637,9 @@
                 </small>
             </div>
         </footer>
+        <!-- Reads the ZIP in the browser to find gallery images for teletext samples -->
+        <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
         <script src="../js/account.js"></script>
         <script src="../js/add-new-form.js"></script>
         <script src="../js/color-modes.js"></script>
