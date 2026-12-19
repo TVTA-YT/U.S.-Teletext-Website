@@ -287,8 +287,8 @@ const BANNER_NAMES = {
     datavizion: "DaTaVizion",
     electra: "Electra",
     keyfax: "Keyfax",
-    sssCabletext: "SSS_Cabletext",
-    sssTeletext: "SSS_Teletext",
+    ssscabletext: "SSS-Cabletext",
+    sssteletext: "SSS-Teletext",
     virtext: "Virtext",
     wisconsinInfotextTeletext: "WISINFOTEXT"
 };
