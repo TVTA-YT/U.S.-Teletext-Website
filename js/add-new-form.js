@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'NBC': ['NBCTeletext'],
         'Nickelodeon': ['Gemstar', 'StarSight'],
         'PBS': ['Gemstar', 'SilentRadio', 'StarSight', 'WaveTop'],
-        'TBS': ['Electra', 'Keyfax', 'SSSTeletext'],
+        'TBS': ['Electra', 'Keyfax', 'SSSCabletext', 'SSSTeletext'],
         'WFLD': ['Keyfax'],
         'WGN': ['Acquire', 'Virtext'],
         'WHA': ['WisInfotext-Text', 'WisInfotext-Teletext'],
@@ -23,10 +23,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     /*
-    * Teletext services are uploaded straight to the site (/api/submissions) instead of Formspree.
-    * Each one sends the file its viewer reads plus the ZIP: NABTS sends the raw .t33, WST sends a JSON from the WST editor (the final pages JSON, or a session JSON, which is always reviewed).
-    * "dataset" is the key in the Worker's "tables" config, "label" is the service name used in the file name and "Service_Name" column,
-    * and "format" decides the viewer file: NABTS = .t33, WST = .json (must match "isNabts" in the Worker's "tables" config)
+    * Teletext services are uploaded straight to the site instead of Formspree.
+    * Each one sends the file its viewer reads plus the ZIP.
+    * NABTS sends the raw T33 file. WST sends a JSON file exported from the WST editor (the "Final" JSON or a "Session" JSON, the latter of which is always reviewed).
+    * "dataset" is the key in the Worker's "tables" config,
+    * "label" is the service name used in the file name and "Service_Name" column,
+    * and "format" decides the viewer file, which is T33 for NABTS and JSON for WST (must match "isNabts" in the Worker's "tables" config)
     */
     const TELETEXT_SERVICES = {
         'Acquire': { dataset: 'acquire', label: 'Acquire', format: 'WST' },
@@ -35,17 +37,22 @@ document.addEventListener('DOMContentLoaded', () => {
         'ExtraVision': { dataset: 'extravision', label: 'ExtraVision', format: 'NABTS' },
         'Keyfax': { dataset: 'keyfax', label: 'Keyfax', format: 'WST' },
         'NBCTeletext': { dataset: 'nbcTeletext', label: 'NBC Teletext', format: 'NABTS' },
+        'SSSCabletext': { dataset: 'sssCabletext', label: 'SSS Cabletext', format: 'WST' },
         'SSSTeletext': { dataset: 'sssTeletext', label: 'SSS Teletext', format: 'WST' },
         'Virtext': { dataset: 'virtext', label: 'Virtext', format: 'WST' },
         'WisInfotext-Teletext': { dataset: 'wisconsinInfotextTeletext', label: 'Wisconsin Infotext', format: 'WST' },
     };
 
+    // ^ Only these networks have affiliates
     const AFFILIATE_NETWORKS = ['ABC', 'CBS', 'NBC', 'PBS'];
 
     // ^ How tape formats are stored in the database ("Tape_Type" column) when they differ from the form's value
     const TAPE_TYPE_VALUES = { 'Betamax': 'BMAX' };
 
-    // Networks whose teletext file names include the affiliate ("YYYY-MM-DD_AFFILIATE_NETWORK_SERVICE"), so it's required for them
+    // ^ Affiliates are call letters only (e.g. "WCBS" is acceptable, but "WCBS-TV" isn't)
+    const AFFILIATE_MAX_LENGTH = 4;
+
+    // ^ Networks whose teletext file names include the affiliate ("YYYY-MM-DD_AFFILIATE_NETWORK_SERVICE"). Affiliate name in the filename is strongly recommended for samples from these networks
     const AFFILIATE_IN_FILE_NAME = ['CBS', 'NBC'];
 
     const FIELD_NAMES = [
@@ -64,31 +71,32 @@ document.addEventListener('DOMContentLoaded', () => {
         'notes',
         'reviewRequest',
         'noJson',
-        'jsonType'
+        'jsonType',
+        'cleaned'
     ];
 
     const FILE_FIELD_NAMES = ['submissionFile', 'rawFile', 'zipFile'];
 
-    // Checkboxes: stored as true/false
-    const CHECKBOX_FIELD_NAMES = ['reviewRequest', 'noJson'];
+    // ^ Checkboxes that are stored as true/false: if a WST sample needs reviewed, if there is no JSON for a WST sample, and whether a WST sample has been cleaned
+    const CHECKBOX_FIELD_NAMES = ['reviewRequest', 'noJson', 'cleaned'];
 
-    // Fields sent to Formspree (the teletext files and the review checkbox never go there)
-    const FORMSPREE_FIELD_NAMES = FIELD_NAMES.filter(name => !['rawFile', 'zipFile', 'reviewRequest', 'noJson', 'jsonType'].includes(name));
+    // ^ Fields sent to Formspree (teletext submissions no longer apply)
+    const FORMSPREE_FIELD_NAMES = FIELD_NAMES.filter(name => !['rawFile', 'zipFile', 'reviewRequest', 'noJson', 'jsonType', 'cleaned'].includes(name));
 
-    // Formspree's limits: 25 MB per file, 10 files per submission, 100 MB for the whole request.
-    // The total is kept a little under 100 MB to leave room for the rest of the form
+    // ^ Formspree's limits: 25 MB per file, 10 files per submission, 100 MB for the whole request.
+    // ^ The total is kept a little under 100 MB to leave room for the rest of the form
     const MB = 1024 * 1024;
     const MAX_FILE_BYTES = 25 * MB;
     const MAX_FILES = 10;
     const MAX_TOTAL_BYTES = 95 * MB;
 
-    // ^ Teletext uploads: each file goes in its own request, so the limit is per file (MAX_UPLOAD_MB in wrangler.jsonc)
+    // ^ Teletext uploads: each file goes in its own request. The limit is per file
     const TELETEXT_MAX_FILE_BYTES = 500 * MB;
 
-    // ^ Files over this size are sent in parts (Cloudflare refuses single requests over 100 MB). Keep in sync with submissions.js
+    // ^ Files over this size are sent in parts (Cloudflare refuses single requests over 100 MB)
     const SINGLE_UPLOAD_MAX_BYTES = 95 * MB;
 
-    // ^ Gallery page images inside a teletext ZIP. Keep in sync with GALLERY_FILE_PATTERN in the Worker's index.js (PNG only)
+    // ^ Gallery page images inside a teletext ZIP
     const GALLERY_FILE_PATTERN = /^(?:Record-\d+-\d+(?:-\d+)?-v[A-Za-z0-9]+(?:-\d+)?|Page-\d+-\d+|(?:P|Page-)\d{3}-[0-9A-F]{4}(?:-subpage-\d+)?(?:-version-\d+-of-\d+)?|\d{3}_[0-9A-F]{4}(?:_v\d+[a-z]?)?)\.png$/i;
 
     // ^ Gallery images uploaded at the same time
@@ -106,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
     }
 
-    // Messages are announced by screen readers (role="status" in submissions.html)
+    // & Messages are announced by screen readers
     function showSubmitStatus(message, type = 'info', extra = null) {
         statusEl.className = message ? `alert alert-${type} mb-3` : 'mb-3';
         statusEl.replaceChildren(...(message ? [message] : []), ...(extra ? [extra] : []));
@@ -125,38 +133,44 @@ document.addEventListener('DOMContentLoaded', () => {
         progressEl.hidden = true;
     }
 
-    // The teletext service settings for a sample, or null if it goes to Formspree
+    // & The teletext service settings for a sample or "null" if it goes to Formspree
     function getTeletextService(sample) {
         return TELETEXT_SERVICES[sample.service] ?? null;
     }
 
-    // The file each format's viewer reads, uploaded through the #rawFile input
+    // ^ The file each format's viewer reads as uploaded through the "rawFile" input
     const VIEWER_FILES = {
-        NABTS: { extension: '.t33', slot: 'raw', label: 'Raw teletext stream (T33)', help: 'Up to 500 MB.' },
+        NABTS: { extension: '.t33', slot: 'raw', label: 'NABTS Teletext Stream (T33)', help: 'Up to 500 MB.' },
         WST: {
             extension: '.json',
             slot: 'pages',
-            label: 'WST Teletext Editor file (JSON)',
-            help: 'The final pages JSON or a session JSON, whichever you chose above. Up to 500 MB.'
+            label: 'WST Editor export (JSON)',
+            help: 'The "Final" JSON or a "Session" JSON, whichever you chose above. Up to 500 MB.'
         },
 
-        // WST without a JSON ("I don't have a JSON" ticked): the T34 is sent and the final pages JSON is made from it during review
+        // For WST without a JSON, the T34 is sent and the final JSON is made from it
         WST_T34: {
             extension: '.t34',
             slot: 'raw',
             label: 'Raw teletext stream (T34)',
-            help: 'Up to 500 MB. The final pages JSON will be made from it during review.'
+            help: 'Up to 500 MB. The "Final" JSON will be made from the T34.'
         }
     };
 
-    // |noJson|: the contributor ticked "I don't have a JSON" (WST only)
+    // & If the checkbox for no JSON file is checked
     function viewerFileFor(teletext, noJson = false) {
         if (teletext.format === 'WST' && noJson) return VIEWER_FILES.WST_T34;
         return VIEWER_FILES[teletext.format];
     }
 
-    // Problems with a list of samples before anything is sent; returns a message, or null if it's fine
+    // & If problems with a list of samples before anything is sent, returns a message or "null" if it's fine
     function checkSampleLimits(list) {
+
+        // Again, limit affiliate input to just 4 characters at most
+        const longAffiliate = list.find(s => (s.affiliate ?? '').trim().length > AFFILIATE_MAX_LENGTH);
+        if (longAffiliate) {
+            return `"${longAffiliate.affiliate.trim()}" is not an acceptable value. You may have included "-TV" after the call letters. Please input only the affiliate's call letters, up to ${AFFILIATE_MAX_LENGTH} characters.`;
+        }
 
         // Formspree samples: Formspree's limits
         const files = list.filter(s => !getTeletextService(s)).map(s => s.submissionFile).filter(Boolean);
@@ -168,7 +182,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (files.length > MAX_FILES) {
-            return `There are ${files.length} files. Up to ${MAX_FILES} can be sent at once, so please submit the rest separately.`;
+            return `There are ${files.length} files. Up to ${MAX_FILES} can be sent at once. Please submit the rest separately.`;
         }
 
         const total = files.reduce((sum, file) => sum + file.size, 0);
@@ -184,21 +198,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const viewerFile = viewerFileFor(teletext, sample.noJson);
 
             if (!sample.rawFile || !sample.rawFile.name.toLowerCase().endsWith(viewerFile.extension)) {
-                if (teletext.format !== 'WST') return `${teletext.label} samples need a T33 file for the raw teletext stream.`;
+                if (teletext.format !== 'WST') return `${teletext.label} submissions need a T33 file for use with the NABTS viewer and the ZIP if not originally included.`;
                 return sample.noJson
-                    ? `${teletext.label} samples without a JSON need the T34 file.`
-                    : `${teletext.label} samples need a JSON from the WST Teletext Editor (the final pages JSON or a session JSON). No JSON? Tick "I don't have a JSON" to send the T34 instead.`;
+                    ? `${teletext.label} submissions without a JSON need the T34 file.`
+                    : `${teletext.label} submissions need a JSON from the WST Editor (either the "Final" or "Session" JSON). If you have neither, check the checkbox below to submit the T34 instead.`;
             }
-            // A T34 without a JSON hasn't been decoded yet, so it has no ZIP.
-            // The ZIP is optional when the sample will be reviewed (it can be made during the review)
+
+            // A T34 without a JSON hasn't been decoded yet, meaning no provided ZIP. The ZIP is optional if the submissions is marked for reviewed
             const isWst = teletext.format === 'WST';
-            // A session JSON comes before cleanup, so its ZIP is made during the review too
+
+            // A session JSON comes is usually a cleanup in-progress. The ZIP is produced afterward
             const isSession = isWst && !sample.noJson && sample.jsonType === 'session';
             const needsZip = !(isWst && sample.noJson) && !isSession;
             const zipOptional = isWst && Boolean(sample.reviewRequest);
             if (needsZip && !(zipOptional && !sample.zipFile)
                 && (!sample.zipFile || !sample.zipFile.name.toLowerCase().endsWith('.zip'))) {
-                return `${teletext.label} samples need the decoded sample as a ZIP file.`;
+                return `${teletext.label} submissions need the decoded data as a ZIP file.`;
             }
 
             const tooLarge = [sample.rawFile, needsZip ? sample.zipFile : null].filter(Boolean).find(file => file.size > TELETEXT_MAX_FILE_BYTES);
@@ -210,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     }
 
-    // Signed-in contributor with a confirmed name, or null (anyone can still submit without an account)
+    // Signed-in contributor with a confirmed name or null
     let account = null;
     const nameInput = document.getElementById('sumbissionName');
     const nameHelp = document.getElementById('submissionNameHelp');
@@ -218,10 +233,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // If there are multiple samples, they need to be kept in memory.
     let samples = [];
+
     // This will remain null unless a sample is being edited
     let editingIndex = null;
 
-    // !
+    // & Create the file list
     function makeFileList(files) {
         const data = new DataTransfer();
         files.forEach(f => {
@@ -231,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return data.files;
     }
 
-    // Update available tape speed options depending on the selected tape format
+    // & Update available tape speed options depending on the selected tape format
     function updateTapeSpeedOptions(scope) {
         const tapeTypeSelect = scope.querySelector('.tape-select');
         const tapeSpeedSelect = scope.querySelector('.speed-select');
@@ -256,7 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
             betamaxGroup.disabled = false;
             activeGroup = betamaxGroup;
 
-            // No tape format chosen yet; disable the entire tape speed dropdown until the user picks a format first.
+            //If no tape format has been chosen, disable the entire tape speed dropdown until the user picks a tape format
         } else {
             betamaxGroup.hidden = false;
             betamaxGroup.disabled = true;
@@ -272,7 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Show the necessary form fields if a user selects "Other" in the Network section
+    // & Show the necessary form fields if a user selects "Other" in the Network section
     function updateOtherNetworkField(scope) {
         const networkSelect = scope.querySelector('.network-select');
         const wrap = scope.querySelector('.other-network-wrap');
@@ -284,7 +300,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isOther) input.value = '';
     }
 
-    // Change the selected service based on the selected network
+    // & Change the selected service based on the selected network
     function updateTextService(scope) {
         const networkSelect = scope.querySelector('.network-select');
         const serviceSelectOptions = scope.querySelector('.service-select-options-input');
@@ -333,19 +349,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         serviceSelect.required = true;
 
-        // ABC, CBS, KET, or NBC: exactly one valid service. Auto-select it and lock the field
+        // KET, NBC, or WGN: exactly one valid service. Auto-select it and lock the field
         if (validServices.length === 1) {
             serviceSelect.value = validServices[0];
             serviceSelect.disabled = true;
             hint.hidden = true;
 
-            // For PBS, TBS, and WHA-TV
-            /*
-            * TBS: Choose between Electra, Keyfax, or SSS Teletext.
-            * PBS: Choose between Gemstar, Silent Radio, StarSight, or WaveTop.
-            * WHA-TV: Choose between teletext or text versions of Wisconsin Infotext.
-            * There is no default option since these networks used multiple services.
-            */
+            // For networks with 2 or more services, allow the user to choose one
         } else if (validServices.length > 1) {
             serviceSelect.value = validServices.includes(currentValue) ? currentValue : '';
             serviceSelect.disabled = false;
@@ -358,7 +368,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // If ABC, CBS, NBC, or PBS are chosen, enable the form affiliate input form field
+    // If ABC, CBS, NBC, or PBS are chosen, enable the affiliate input form field
     function updateAffiliateField(scope) {
         const networkSelect = scope.querySelector('.network-select');
         const affiliateInput = scope.querySelector('.affiliate-input');
@@ -371,7 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Teletext services get two file inputs (raw stream + ZIP); everything else keeps the single Formspree file input
+    // Teletext services get two file inputs (raw stream and ZIP). Everything else keeps the single Formspree file input
     function updateFileFields(scope) {
         const networkSelect = scope.querySelector('.network-select');
         const serviceSelect = scope.querySelector('.service-select');
@@ -384,14 +394,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const rawLabel = scope.querySelector('label[for="rawFile"]');
         const rawHelp = scope.querySelector('#rawFileHelp');
 
-        // Remember the label's and help text's original wording to put back when no teletext service is chosen
+        // Remember the original wording used for label and help text to put back when no teletext service is chosen
         rawLabel.dataset.defaultText ??= rawLabel.textContent.trim();
         if (rawHelp) rawHelp.dataset.defaultText ??= rawHelp.textContent.trim();
 
         const teletext = TELETEXT_SERVICES[serviceSelect.value] ?? null;
         const isWst = teletext?.format === 'WST';
 
-        // "I don't have a JSON" is offered for WST samples only
+        // The checkbox for providing only a T34 is only shown for WST submissions
         const noJsonWrap = scope.querySelector('#noJsonWrap');
         const noJsonInput = scope.querySelector('#noJson');
         if (noJsonWrap && noJsonInput) {
@@ -400,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const noJson = Boolean(noJsonInput?.checked);
 
-        // "Which JSON is this?" (final pages or session) is shown for WST samples that send a JSON
+        // The JSON type dropdown selection is shown for WST submissions that send a JSON file
         const jsonTypeWrap = scope.querySelector('#jsonTypeWrap');
         const jsonTypeSelect = scope.querySelector('#jsonType');
         if (jsonTypeWrap && jsonTypeSelect) {
@@ -408,6 +418,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!jsonTypeSelect.value) jsonTypeSelect.value = 'pages';
         }
         const isSession = isWst && !noJson && jsonTypeSelect?.value === 'session';
+
+        // The "Cleaned" checkbox is only used for WST submissions. This only shows if sending a "Final" JSON
+        const cleanedWrap = scope.querySelector('#cleanedWrap');
+        const cleanedInput = scope.querySelector('#cleaned');
+        if (cleanedWrap && cleanedInput) {
+            const showCleaned = isWst && !noJson && !isSession;
+            cleanedWrap.classList.toggle('d-none', !showCleaned);
+            if (!showCleaned) cleanedInput.checked = false;
+        }
 
         generalWrap.classList.toggle('d-none', Boolean(teletext));
         generalInput.required = !teletext;
@@ -441,8 +460,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // The affiliate is part of CBS and NBC teletext file names
         affiliateInput.required = Boolean(teletext) && AFFILIATE_IN_FILE_NAME.includes(networkSelect.value);
 
-        // "Have this sample reviewed" is offered for WST samples only.
-        // A T34 without a JSON, or a session JSON, is always reviewed, so the box is ticked and locked for those
+        // The "Have this sample reviewed" checkbox is only used for WST submissions
+        // A T34 without a "Final" JSON, or a submission with a "Session" JSON, is always reviewed. If these two options, check the box and disable it
         const reviewWrap = scope.querySelector('#reviewRequestWrap');
         const reviewInput = scope.querySelector('#reviewRequest');
         const reviewHelp = scope.querySelector('#reviewRequestHelp');
@@ -456,11 +475,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 reviewInput.disabled = true;
                 if (reviewHelp) {
                     reviewHelp.textContent = noJson
-                        ? 'Samples sent as a T34 are always reviewed, since the final pages JSON is made from the T34 first.'
-                        : 'Samples sent as a session JSON are always reviewed, since the final pages JSON is exported from the session first.';
+                        ? 'Samples sent as a T34 are always reviewed since the "Final" JSON is made from the it first.'
+                        : 'Samples sent as a "Session" JSON are always reviewed since the "Final" JSON is exported from this.';
                 }
             } else {
-                // Put back what the contributor had chosen before the box was locked
+
+                // Put back what the contributor had chosen before the checkbox was disabled
                 if (reviewInput.disabled) reviewInput.checked = reviewInput.dataset.before === '1';
                 reviewInput.disabled = false;
                 if (reviewHelp) reviewHelp.textContent = reviewHelp.dataset.defaultText;
@@ -468,12 +488,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // No JSON means the sample hasn't been decoded, so there's no ZIP to send either.
-        // With "Have this sample reviewed" ticked, the ZIP is optional (it can be made during the review)
+        // No JSON means the sample hasn't been decoded, meaning no no ZIP. If "Have this sample reviewed" is checked, including a ZIP is optional
         const zipLabel = scope.querySelector('label[for="zipFile"]');
         const zipHelp = scope.querySelector('#zipFileHelp');
         const reviewTicked = Boolean(scope.querySelector('#reviewRequest')?.checked);
-        // A session JSON comes before cleanup, so there's no ZIP yet either (it's made during the review)
+
+        // A session JSON comes before cleanup, meaning there likely isn't a ZIP
         const showZip = Boolean(teletext) && !(isWst && noJson) && !isSession;
         const zipOptional = isWst && reviewTicked;
 
@@ -483,15 +503,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (zipLabel) zipLabel.textContent = zipOptional ? 'Decoded sample (ZIP file, optional)' : 'Decoded sample (ZIP file)';
         if (zipHelp) {
             zipHelp.textContent = zipOptional
-                ? 'Optional, since this sample will be reviewed. If you leave it out, the ZIP will be made during the review. Up to 500 MB.'
+                ? 'This is optional since this submission will be reviewed. If you do not include it, the ZIP will be made during the review. Up to 500 MB.'
                 : 'Up to 500 MB.';
         }
     }
 
     /* PROGRAM TITLES */
 
-    // Several programs are typed into separate boxes and saved as "Title A | Title B" in the hidden "programTitle" field,
-    // so contributors never type the pipe themselves. Works only if submissions.html has #program-title-list
+    // Several programs are typed separately and saved as "Title A | Title B" in the hidden "programTitle" field
+    // * The backend splits program titles onto its own line using the pipe character
     const programList = document.getElementById('program-title-list');
     const programHidden = fieldsContainer.querySelector('[name="programTitle"]');
     const addProgramBtn = document.getElementById('add-program-btn');
@@ -500,13 +520,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return programList ? [...programList.querySelectorAll('.program-title-input')] : [];
     }
 
-    // Copy the boxes into the hidden field
+    // & Copy the input fields into the hidden field
     function syncProgramTitles() {
         if (!programList) return;
         programHidden.value = programInputs().map(input => input.value.trim()).filter(Boolean).join(' | ');
     }
 
-    // One row: the text box, plus a Remove button on every row after the first
+    // & One row consists of the text input field plus a "Remove" button on every row after the first
     function makeProgramRow(value = '') {
         const row = document.createElement('div');
         row.className = 'input-group mb-2 program-title-row';
@@ -526,13 +546,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return row;
     }
 
-    // Number the boxes for screen readers ("Program 1", "Program 2" …); only the first one is required
+    // & Number the input fields for screen readers ("Program 1", "Program 2" ...). Only the first one is required
     function relabelProgramRows() {
         programInputs().forEach((input, index) => {
             const number = index + 1;
             input.setAttribute('aria-label', `Program ${number}`);
             input.required = index === 0;
-            input.placeholder = index === 0 ? 'e.g. CBS Evening News' : 'Another program';
+            input.placeholder = index === 0 ? 'Enter first program here...' : 'Enter additional program...';
 
             const remove = input.parentElement.querySelector('.remove-program-btn');
             remove.hidden = index === 0;
@@ -540,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Put rows back from a saved value ("A | B" -> two boxes)
+    // & Put rows back from a saved value ("A | B" -> two input fields)
     function setProgramTitles(value) {
         if (!programList) return;
         const titles = String(value ?? '').split('|').map(title => title.trim()).filter(Boolean);
@@ -549,6 +569,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncProgramTitles();
     }
 
+    // & Add a program row
     function addProgramRow() {
         const row = makeProgramRow();
         programList.append(row);
@@ -562,12 +583,12 @@ document.addEventListener('DOMContentLoaded', () => {
         programList.addEventListener('input', (e) => {
             if (!e.target.classList.contains('program-title-input')) return;
 
-            // The pipe separates programs, so it can't be part of a title
+            // The pipe separates program titles in the backend
             if (e.target.value.includes('|')) e.target.value = e.target.value.replace(/\|/g, '/');
             syncProgramTitles();
         });
 
-        // Enter in a program box adds the next box instead of submitting the whole form
+        // Pressing "Enter" after adding a program adds a new program input field
         programList.addEventListener('keydown', (e) => {
             if (e.key !== 'Enter' || !e.target.classList.contains('program-title-input')) return;
             e.preventDefault();
@@ -589,7 +610,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setProgramTitles('');
     }
 
-    // Function calls
+    // & Function calls
     function initFields(scope) {
         updateTapeSpeedOptions(scope);
         updateTextService(scope);
@@ -598,7 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateFileFields(scope);
     }
 
-    // Take everything in the form and convert them to JavaScript objects
+    // & Take everything in the form and convert them to JavaScript objects
     function readCurrentFields() {
         syncProgramTitles();
         const data = {};
@@ -621,7 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return data;
     }
 
-    // Take the JavaScript objects and write them back into the form
+    // & Take the JavaScript objects and write them back into the form
     function writeFields(data) {
         FIELD_NAMES.forEach(name => {
             const el = fieldsContainer.querySelector(`[name="${name}"], [name="${name}[]"]`);
@@ -640,7 +661,7 @@ document.addEventListener('DOMContentLoaded', () => {
         initFields(fieldsContainer);
     }
 
-    // Clear the current form
+    // & Clear the current form
     function clearFields() {
         fieldsContainer.querySelectorAll('input, textarea').forEach(el => {
             if (el.type === 'checkbox') el.checked = false;
@@ -651,7 +672,7 @@ document.addEventListener('DOMContentLoaded', () => {
         initFields(fieldsContainer);
     }
 
-    // Name of the file(s) attached to a sample, for the list and the account log
+    // & Name of the file(s) attached to a sample, used for the list and the account log
     function fileLabelFor(s) {
         if (getTeletextService(s)) {
             return [s.rawFile, s.zipFile].filter(Boolean).map(f => `${f.name} (${formatSize(f.size)})`).join(' + ') || 'No file attached';
@@ -659,7 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return s.submissionFile ? `${s.submissionFile.name} (${formatSize(s.submissionFile.size)})` : 'No file attached';
     }
 
-    // Display every sample a user has created inside a compact container and give them the option to edit or remove a sample
+    // & Display every sample a user has created inside a compact container and give them the option to edit or remove a submission
     function renderSummary() {
         summaryEl.innerHTML = '';
         if (samples.length === 0) return;
@@ -675,7 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const serviceLabel = s.service === 'Other' || !s.service ? s.otherService : s.service;
             const fileLabel = fileLabelFor(s);
 
-            // Sample row label (i.e. CBS - ExtraVision - "Program Title")
+            // & Sample row label (i.e. CBS - ExtraVision - "Program Title")
             row.innerHTML = `
             <span>Sample ${i + 1}: ${networkLabel} - ${serviceLabel} -- ${s.date} -- "${s.programTitle}" -- ${fileLabel}${s.noJson ? ' -- T34 (no JSON), will be reviewed' : s.jsonType === 'session' && getTeletextService(s)?.format === 'WST' ? ' -- session JSON, will be reviewed' : s.reviewRequest ? ' -- review requested' : ''}</span>
             <span>
@@ -700,7 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const data = readCurrentFields();
 
-        // Catch files that would be refused now, instead of after a long upload
+        // Catch files that would be refused now instead of after a long upload
         const updatedList = editingIndex !== null
             ? samples.map((s, i) => (i === editingIndex ? data : s))
             : [...samples, data];
@@ -729,7 +750,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const submitBtn = form.querySelector('button[type="submit"]');
 
     // Strip the "required" attribute from those specific elements after a submission is added to the list.
-    // They're remembered so they can be put back if the page stays open (e.g. after a failed upload)
+    // They're remembered so they can be put back if the page stays open (e.g. after a failed upload).
     let strippedRequired = [];
 
     submitBtn.addEventListener('click', () => {
@@ -793,7 +814,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* CONTRIBUTOR ACCOUNTS */
 
-    // Show who is signed in and, if their name is confirmed, fill in and lock the uploader name field
+    // & Show who is signed in and, if their name is confirmed, fill in and disable the uploader name field
     async function initAccount() {
         if (!window.NatAccount) return;
         const { getMe, signOut, el } = window.NatAccount;
@@ -821,8 +842,8 @@ document.addEventListener('DOMContentLoaded', () => {
             accountBar.replaceChildren(el('p', { className: 'mb-0 text-center' }, [
                 `Signed in as ${me.email}. `,
                 me.nameStatus === 'pending'
-                    ? 'Your contributor name is awaiting confirmation, so please type it below for now. '
-                    : el('a', { href: 'login.html?next=submissions.html' }, 'Finish setting up your contributor name.'),
+                    ? 'Contributor name is awaiting confirmation. Until confirmed, please type your name below. '
+                    : el('a', { href: 'login.html?next=submissions.html' }, 'Continue setting up your contributor name.'),
                 ' ',
                 signOutBtn
             ]));
@@ -841,14 +862,13 @@ document.addEventListener('DOMContentLoaded', () => {
             signOutBtn
         ]));
 
-        // "Anonymous" or the contributor name, decided by the account's setting.
-        // defaultValue keeps it in place when "Reset Fields" is pressed
+        // "Anonymous" or the contributor name, decided by the account's setting. "defaultValue" keeps it in place when "Reset Fields" is pressed
         const credit = me.creditName ?? me.name;
         nameInput.value = credit;
         nameInput.defaultValue = credit;
         nameInput.readOnly = true;
         nameHelp.textContent = me.anonymous
-            ? 'You\'ve chosen to stay anonymous, so your samples are credited as "Anonymous". You can change this on the My Submissions page.'
+            ? 'This sample will be credited as "Anonymous". You can change this on the My Submissions page.'
             : 'Filled in from your account. To be credited as "Anonymous" instead, change it on the My Submissions page.';
     }
 
@@ -871,8 +891,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* SENDING TO FORMSPREE (text, EPG, and other non-teletext services) */
 
-    // Sends the form to Formspree in the background, with upload progress.
-    // Resolves to { ok, status, message } and never throws
+    // Sends the form to Formspree in the background, with upload progress. Resolves to { ok, status, message } and never throws
     function sendToFormspree(formData) {
         return new Promise(resolve => {
             const xhr = new XMLHttpRequest();
@@ -896,7 +915,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, message: formspreeMessage });
             });
 
-            // No answer at all: offline, or the upload was cut off (often because it was too large or too slow)
+            // No answer at all: offline or the upload was cut off (often because it was too large or too slow)
             xhr.addEventListener('error', () => resolve({ ok: false, status: 0, message: '' }));
             xhr.addEventListener('timeout', () => resolve({ ok: false, status: 0, message: '' }));
 
@@ -904,7 +923,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // A clear explanation for each way Formspree can refuse an upload
+    // & A clear explanation for each way Formspree can refuse an upload
     function failureMessage(result) {
         if (result.status === 413) {
             return 'The uploaded file(s) is/are too large to be processed by the backend. Please submit fewer or smaller files at a time (up to 25 MB each, 95 MB in total).';
@@ -913,7 +932,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return 'Too many submissions were sent in a short time. Please wait a few minutes and try again.';
         }
         if (result.status === 0) {
-            return 'The upload didn\'t finish. Check your connection and try again. Large uploads on slow connections can time out. Try submitting fewer files at a time.';
+            return 'The upload didn\'t finish. Check your connection and try again; large uploads on slow connections can time out. Try submitting fewer files at a time.';
         }
         if (result.status === 403 && !result.message) {
             return 'The anti-spam check didn\'t pass. Please complete the check above the Submit button again and resubmit.';
@@ -923,7 +942,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `The submission couldn't be sent${detail} Please try again.`;
     }
 
-    // Single-use anti-spam token: needs a fresh one after every attempt
+    // Single-use anti-spam token. A new token is needed after every attempt
     function resetTurnstile() {
         try { window.turnstile?.reset(); } catch { /* widget not on the page */ }
     }
@@ -951,8 +970,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // The reference code and verified name are included in the Formspree email so it can be matched to the account
-        // accountName is the real contributor name, so you can tell who sent an "Anonymous" submission.
-        // creditAs is what to put in "Recovered By" when it's added to the archive
         if (account) {
             const extras = {
                 submissionRef: logged ? logged.ref : 'not recorded',
@@ -968,8 +985,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Everything in the form, including the hidden fields above and the anti-spam token.
-        // The teletext file inputs are left out: those files are never sent to Formspree
+        // Everything in the form, including the hidden fields above and the anti-spam token. Teletext submissions not affected.
         const formData = new FormData(form);
         formData.delete('rawFile');
         formData.delete('zipFile');
@@ -1047,21 +1063,108 @@ document.addEventListener('DOMContentLoaded', () => {
             const fileName = path.split('/').pop();
             if (GALLERY_FILE_PATTERN.test(fileName)) images.push({ path, entry });
         });
-        return images;
+        return { zip, images };
+    }
+
+    // Included OS-specific files inside the ZIP are excluded
+    const isJunkZipEntry = path => path.startsWith('__MACOSX/') || /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(path);
+
+    // Folder names inside the ZIP keep letters, digits, ".", "_", "(", ")" ,and "-". Any other character, such as a space, becomes "-"
+    const tidyFolderName = name => name.trim().replace(/[^A-Za-z0-9._()-]+/g, '-').replace(/^-+|-+$/g, '') || 'folder';
+
+    // Name a ZIP in with the recommended naming convention
+    async function standardizeZip(zip, fileBase, { rawFile = null } = {}) {
+        const entries = [];
+        let skipped = 0;
+        zip.forEach((path, entry) => {
+            if (entry.dir) return;
+            if (isJunkZipEntry(path)) skipped++;
+            else entries.push({ path, entry });
+        });
+
+        // One folder around everything: take it off
+        const topFolders = new Set(entries.map(({ path }) => (path.includes('/') ? path.split('/')[0] : '')));
+        const wrapper = topFolders.size === 1 && !topFolders.has('') ? `${[...topFolders][0]}/` : '';
+        const unwrapped = entries.map(item => ({ ...item, inner: wrapper ? item.path.slice(wrapper.length) : item.path }));
+
+        // What each top-level folder holds to determine whether the folder is a PNG folder or an SVG folder by its contents
+        const kindOf = path => (/\.(png|jpe?g|gif)$/i.test(path) ? 'PNG' : /\.svg$/i.test(path) ? 'SVG' : 'other');
+        const folderKinds = new Map();
+        for (const { inner } of unwrapped) {
+            if (!inner.includes('/')) continue;
+            const folder = inner.split('/')[0];
+            folderKinds.set(folder, (folderKinds.get(folder) ?? new Set()).add(kindOf(inner)));
+        }
+
+        // The stream is renamed only when there's exactly one
+        const streams = unwrapped.filter(({ inner }) => /\.t3[34]$/i.test(inner));
+
+        const renamed = unwrapped.map(item => {
+            const parts = item.inner.split('/');
+            const fileName = parts.pop();
+
+            if (streams.length === 1 && item === streams[0]) {
+                return { ...item, newPath: `${fileBase}${fileName.slice(fileName.lastIndexOf('.')).toLowerCase()}` };
+            }
+
+            // Loose images at the top go into "PNG" or "SVG"
+            if (!parts.length && kindOf(fileName) !== 'other') return { ...item, newPath: `${kindOf(fileName)}/${fileName}` };
+
+            // A top-level folder holding one kind of image is named for it
+            const kinds = parts.length ? folderKinds.get(parts[0]) : null;
+            const folders = parts.map(tidyFolderName);
+            if (kinds?.size === 1 && !kinds.has('other')) folders[0] = [...kinds][0];
+
+            return { ...item, newPath: [...folders, fileName].join('/') };
+        });
+
+        // If two files would end up with the same path (e.g. two PNG folders with the same page names), keep the folders' own names
+        const paths = renamed.map(item => item.newPath);
+        if (new Set(paths).size !== paths.length) {
+            for (const item of renamed) {
+                const parts = item.inner.split('/');
+                const fileName = parts.pop();
+                if (parts.length) item.newPath = [...parts.map(tidyFolderName), fileName].join('/');
+            }
+        }
+
+        const addStream = Boolean(rawFile) && streams.length === 0;
+        if (!skipped && !addStream && renamed.every(item => item.newPath === item.path)) return null;
+
+        // Images are already compressed, so they are stored as they are encoded. Everything else is compressed
+        const standard = new window.JSZip();
+        if (addStream) {
+            standard.file(`${fileBase}${rawFile.name.slice(rawFile.name.lastIndexOf('.')).toLowerCase()}`, rawFile,
+                { compression: 'DEFLATE', compressionOptions: { level: 6 } });
+        }
+        for (const item of renamed) {
+            standard.file(item.newPath, item.entry.async('uint8array'), {
+                date: item.entry.date,
+                compression: /\.(png|jpe?g|gif|zip)$/i.test(item.newPath) ? 'STORE' : 'DEFLATE',
+                compressionOptions: { level: 6 }
+            });
+        }
+
+        return {
+            blob: await standard.generateAsync({ type: 'blob', mimeType: 'application/zip' }),
+            images: renamed
+                .filter(item => GALLERY_FILE_PATTERN.test(item.newPath.split('/').pop()))
+                .map(item => ({ path: item.newPath, entry: item.entry }))
+        };
     }
 
     // Make sure a WST file looks like a JSON export from the editor (an object), before uploading it.
-    // Only its first and last characters are read: a session JSON can be hundreds of MB, too big to parse in the browser
+    // * Only its first and last characters are read. The session JSON can be hundreds of MB, meaning it's too big to parse in the browser
     async function checkPagesJson(file) {
         const start = (await file.slice(0, 1024).text()).replace(/^\uFEFF/, '').trimStart();
         const end = (await file.slice(Math.max(0, file.size - 1024)).text()).trimEnd();
 
         if (!start.startsWith('{') || !end.endsWith('}')) {
-            throw new Error(`"${file.name}" isn't a JSON export from the WST Teletext Editor. Export it again and try once more.`);
+            throw new Error(`"${file.name}" isn't a JSON export from the WST Editor. Re-export and try again.`);
         }
     }
 
-    // Compress a file with gzip (WST JSONs shrink a lot). Returns a Blob, or the file itself if the browser can't compress
+    // Compress a file with gzip (WST JSONs shrink a lot). Returns a Blob or the file itself if the browser can't compress
     async function gzipFile(file) {
         if (!window.CompressionStream) return { blob: file, compressed: false };
 
@@ -1069,7 +1172,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return { blob: await new Response(stream).blob(), compressed: true };
     }
 
-    // Upload a raw file, ZIP, or WST JSON. Over 95 MB, it's sent in parts of the size the Worker asks for
+    // Upload a raw file, ZIP, or WST JSON. If over 95 MB, it's sent in parts of the size the Worker asks for
     async function uploadSlotFile(base, slot, blob, fileName, headers, onBytes) {
         const fileHeaders = { ...headers, 'X-File-Name': fileName };
 
@@ -1120,9 +1223,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return '';
     }
 
-    // Upload one teletext sample: create it, send the raw file, ZIP, and gallery images, then mark it complete
+    // & Upload one teletext sample.
+    // Create the sample; send the raw file (T33, T34, or JSON), ZIP, and gallery images; then mark the submission as complete
     async function uploadTeletextSample(item, batchToken, logged, onProgress) {
-        const { sample, teletext, images } = item;
+        const { sample, teletext } = item;
+        let { images } = item;
 
         const created = await postJson('/api/submissions', {
             dataset: teletext.dataset,
@@ -1141,13 +1246,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 Program_Title: sample.programTitle,
                 Tape_Type: TAPE_TYPE_VALUES[sample.tapeType] ?? sample.tapeType,
                 Tape_Speed: sample.tapeSpeed,
-                Notes: sample.notes
+                Notes: sample.notes,
+                ...(teletext.format === 'WST' && !sample.noJson && sample.jsonType !== 'session'
+                    ? { Cleaned: sample.cleaned ? 'Yes' : 'No' }
+                    : {})
             }
         });
 
         if (!created.ok) {
             const details = created.data.details ? ` (${created.data.details.join(', ')})` : '';
-            throw new Error((created.data.error || 'The sample couldn\'t be created') + details);
+            throw new Error((created.data.error || 'This submission couldn\'t be created') + details);
         }
 
         const { id, uploadToken, fileBase } = created.data;
@@ -1155,18 +1263,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const base = `/api/submissions/${id}`;
 
-        // NABTS: the .t33 ("raw"). WST: the JSON ("pages"), gzip-compressed, or the T34 ("raw") if there's no JSON
+        // * For NABTS: A T33 file (the raw teletext data).
+        // * For WST: A JSON export that's gzip-compressed or the T34 (the raw teletext data) if there is no JSON provided
         const viewerHeaders = item.viewerCompressed ? { ...auth, 'X-Content-Encoding': 'gzip' } : auth;
         await uploadSlotFile(base, viewerFileFor(teletext, sample.noJson).slot, item.viewerBlob, sample.rawFile.name,
             viewerHeaders, loaded => onProgress('raw', loaded));
 
-        // T34-only samples have no ZIP yet
+        // T34-only and session samples have no ZIP yet. Others are put in the recommended naming convention first
         const zipLater = teletext.format === 'WST' && (sample.noJson || sample.jsonType === 'session');
         if (sample.zipFile && !zipLater) {
-            await uploadSlotFile(base, 'zip', sample.zipFile, sample.zipFile.name, auth, loaded => onProgress('zip', loaded));
+
+            // ZIP files for NABTS services should also hold the T33. If an uploaded ZIP does not include it, the uploaded T33 is added
+            const standard = item.zip
+                ? await standardizeZip(item.zip, fileBase, { rawFile: teletext.format === 'NABTS' ? sample.rawFile : null })
+                : null;
+            if (standard) images = standard.images;
+
+            await uploadSlotFile(base, 'zip', standard?.blob ?? sample.zipFile, sample.zipFile.name, auth,
+                loaded => onProgress('zip', Math.min(loaded, sample.zipFile.size)));
         }
 
-        // Gallery images, a few at a time
+        // A few gallery images at a time
         const queue = [...images];
         let imagesSent = 0;
 
@@ -1196,12 +1313,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const token = await getTurnstileToken(turnstileUsed);
         if (!token) return failAll('The anti-spam check wasn\'t completed.');
 
-        showSubmitStatus('Uploading your teletext samples. Please keep this page open until it finishes.', 'info');
+        showSubmitStatus('Uploading your teletext submissions. Please keep this page open until it finishes.', 'info');
 
         const session = await postJson('/api/submissions/session', { turnstileToken: token, honeypot: honeypotInput?.value ?? '' });
         if (!session.ok) return failAll(session.data.error || 'The upload couldn\'t be started. Please try again.');
 
-        // Open every ZIP first, so the progress bar knows the total
+        // Open every ZIP first so the progress bar knows the total
         const results = [];
         const items = [];
 
@@ -1219,14 +1336,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     viewer = await gzipFile(sample.rawFile);
                 }
 
-                // No ZIP (T34 only, or left out for review): no gallery images until one is added during the review
+                // If no ZIP is provided (T34 only or left out for review), no gallery images are generated until a ZIP is added during the review
                 const zipFile = t34Only || (isWst && sample.jsonType === 'session') ? null : sample.zipFile;
                 items.push({
                     sample, teletext,
                     viewerBlob: viewer.blob,
                     viewerCompressed: viewer.compressed,
                     zipFile,
-                    images: zipFile ? await findGalleryImages(zipFile) : []
+                    ...(zipFile ? await findGalleryImages(zipFile) : { zip: null, images: [] })
                 });
             } catch (error) {
                 results.push({ sample, ok: false, error: error.message });
@@ -1234,7 +1351,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const sizeOf = item => item.viewerBlob.size + (item.zipFile?.size ?? 0) + item.images.length * ESTIMATED_IMAGE_BYTES;
-        showSubmitStatus('Uploading your teletext samples. Please keep this page open until it finishes.', 'info');
+        showSubmitStatus('Uploading your teletext submissions. Please keep this page open until it finishes.', 'info');
         const totalBytes = items.reduce((sum, item) => sum + sizeOf(item), 0) || 1;
         let finishedBytes = 0;
 
@@ -1292,7 +1409,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Stop form submission if there are no samples
     form.addEventListener('submit', async (e) => {
-        // Sent in the background (below), so the page stays open and can report the result
+
+        // Sent in the background (below) so the page stays open and can report the result
         e.preventDefault();
 
         // Display alert if no sample is added to the list
@@ -1316,8 +1434,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const formspreeSamples = samples.filter(s => !getTeletextService(s));
         const teletextSamples = samples.filter(s => getTeletextService(s));
 
-        // Signed in: reserve a reference code on the account first. It stays hidden ("uploading")
-        // until something is accepted. A failure here never blocks the submission itself
+        // When signed in, reserve a reference code on the account first. It stays hidden ("uploading") until something is accepted. A failure never blocks the submission itself
         let logged = null;
 
         if (account) {
@@ -1335,21 +1452,21 @@ document.addEventListener('DOMContentLoaded', () => {
             ? await sendTeletextSamples(teletextSamples, Boolean(formspreeResult), logged)
             : [];
 
-        // Samples that didn't make it stay in the list, so they can be sent again
+        // Samples that didn't make it stay in the list so they can be sent again
         const failedSamples = [
             ...(formspreeResult && !formspreeResult.ok ? formspreeSamples : []),
             ...teletextResults.filter(r => !r.ok).map(r => r.sample)
         ];
         const sentCount = samples.length - failedSamples.length;
 
-        // Problems, one line per failed part
+        // Listed problems (one line per failed part)
         const problems = [];
         if (formspreeResult && !formspreeResult.ok) {
             problems.push(`${formspreeSamples.length === 1 ? '1 sample' : `${formspreeSamples.length} samples`} (text/other services): ${failureMessage(formspreeResult)}`);
         }
         teletextResults.filter(r => !r.ok).forEach(r => problems.push(`${describeSample(r.sample)}: ${r.error}`));
 
-        // Nothing was accepted: remove the reserved entry; the list stays filled in to try again
+        // If nothing was accepted, remove the reserved entry. The list stays filled in for another attempt
         if (sentCount === 0) {
             if (logged) await window.NatAccount.post('/api/auth/submissions/cancel', { ref: logged.ref });
 
@@ -1358,8 +1475,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Something was accepted: make it visible on My Submissions
-        // (the entry lists every sample in this attempt, including any that failed)
+        // If something was accepted, make it visible on "My Submissions"
         if (logged) await window.NatAccount.post('/api/auth/submissions/confirm', { ref: logged.ref });
 
         // What happens next to the teletext samples
@@ -1368,13 +1484,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const held = teletextResults.filter(r => r.ok && r.status === 'held');
 
         if (published.length) {
-            lines.push(`${published.length === 1 ? '1 teletext sample' : `${published.length} teletext samples`} will appear on the site within a few minutes: ${published.map(r => r.fileBase).join(', ')}`);
+            lines.push(`${published.length === 1 ? '1 teletext submission' : `${published.length} teletext submissions`} will appear on the site within a few minutes: ${published.map(r => r.fileBase).join(', ')}`);
         }
         if (held.length) {
-            lines.push(`${held.length === 1 ? '1 sample' : `${held.length} samples`} will be reviewed before being added to the site: ${held.map(r => r.fileBase).join(', ')}`);
+            lines.push(`${held.length === 1 ? '1 submission' : `${held.length} submissions`} will be reviewed before being added to the site: ${held.map(r => r.fileBase).join(', ')}`);
         }
         if (formspreeResult?.ok) {
-            lines.push(`${formspreeSamples.length === 1 ? '1 sample' : `${formspreeSamples.length} samples`} (text/other services) received for review.`);
+            lines.push(`${formspreeSamples.length === 1 ? '1 submission' : `${formspreeSamples.length} submissions`} (text/other services) received for review.`);
         }
         if (logged) {
             lines.push(`Your reference code is ${logged.ref}. You can follow it on My Submissions.`);
@@ -1390,14 +1506,15 @@ document.addEventListener('DOMContentLoaded', () => {
             buildResultList(lines)
         );
 
-        // Keep only the samples that failed; start fresh if everything was sent
+        // Keep only the samples that failed. Reset the form if everything was sent successfully
         samples = failedSamples;
         editingIndex = null;
         addBtn.textContent = 'Add to List';
         hiddenFieldsContainer.innerHTML = '';
 
         if (!failedSamples.length) {
-            // The signed-in name stays filled in (its defaultValue is the account name)
+
+            // The contibutor name (if signed in) stays filled in when the form is reset
             form.reset();
             clearFields();
         }

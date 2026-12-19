@@ -48,6 +48,10 @@
         width: 55% !important;
     }
 
+    .sss-cabletext-logo {
+        width: 20%;
+    }
+
     .sss-teletext-logo {
         width: 30% !important;
     }
@@ -198,6 +202,10 @@
 
     .penntext-logo {
         width: 55% !important;
+    }
+
+    .sss-cabletext-logo {
+        width: 25%;
     }
 
     .sss-teletext-logo {
@@ -352,6 +360,10 @@
         width: 65% !important;
     }
 
+    .sss-cabletext-logo {
+        width: 30%;
+    }
+
     .sss-teletext-logo {
         width: 40% !important;
     }
@@ -504,6 +516,10 @@
         width: 55% !important;
     }
 
+    .sss-cabletext-logo {
+        width: 20%;
+    }
+
     .sss-teletext-logo {
         width: 30% !important;
     }
@@ -654,6 +670,10 @@
 
     .penntext-logo {
         width: 55% !important;
+    }
+
+    .sss-cabletext-logo {
+        width: 25%;
     }
 
     .sss-teletext-logo {

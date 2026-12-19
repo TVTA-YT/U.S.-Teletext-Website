@@ -13,6 +13,7 @@ async function renderTotalRecordCount() {
     const extravisionCountEl = document.getElementById("extravision-count");
     const keyfaxCountEl = document.getElementById("keyfax-count");
     const nbcTeletextCountEl = document.getElementById("nbc-teletext-count");
+    const sssCabletextCountEl = document.getElementById("sss-cabletext-count");
     const sssTeletextCountEl = document.getElementById("sss-teletext-count");
     const virtextCountEl = document.getElementById("virtext-count");
     const wisconsinInfotextTeletextServiceCountEl = document.getElementById("wisconsin-infotext-teletext-count");
@@ -37,6 +38,7 @@ async function renderTotalRecordCount() {
         extravisionCountEl,
         keyfaxCountEl,
         nbcTeletextCountEl,
+        sssCabletextCountEl,
         sssTeletextCountEl,
         virtextCountEl,
         abcPlusCountEl,
@@ -130,6 +132,10 @@ async function renderTotalRecordCount() {
             datasetCounts.sssTeletext?.availableSamples ?? 0
         );
 
+        const sssCabletextSamples = Number(
+            datasetCounts.sssCabletext?.availableSamples ?? 0
+        );
+
         const virtextSamples = Number(
             datasetCounts.virtext?.availableSamples ?? 0
         );
@@ -207,6 +213,10 @@ async function renderTotalRecordCount() {
 
         if (nbcTeletextCountEl) {
             nbcTeletextCountEl.textContent = nbcTeletextSamples.toLocaleString();
+        }
+
+        if (sssCabletextCountEl) {
+            sssCabletextCountEl.textContent = sssCabletextSamples.toLocaleString();
         }
 
         if (sssTeletextCountEl) {

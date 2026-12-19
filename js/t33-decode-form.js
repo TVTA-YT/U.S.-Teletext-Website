@@ -50,6 +50,10 @@
     const decoderFonts = NABTS.decoderFonts();
     for (const [id, set] of Object.entries(decoderFonts)) fontSelect.append(new Option(set.label, id));
 
+    // Panasonic TU-2000x font is default
+    const panasonicFont = Object.entries(decoderFonts).find(([id, set]) => /panasonic/i.test(`${id} ${set.label}`));
+    if (panasonicFont) fontSelect.value = panasonicFont[0];
+
     const showCredit = () => {
         const set = decoderFonts[fontSelect.value];
         fontCredit.textContent = set ? `${set.credit} Drawn for ${set.grid[0]} × ${set.grid[1]}.` : "Public domain.";
@@ -259,6 +263,7 @@
         let lastSaved = null;
 
         for (const [index, record] of pages.entries()) {
+
             // Same base name for every format (the namer is only asked once per page)
             const baseName = imageName(record, "x").replace(/\.x$/, "");
             await saveAll(record.page, NABTS.recordLabel(record), baseName);
@@ -452,12 +457,7 @@
         return `Done: ${total} ${kind}${total === 1 ? "" : "s"} from ${fileCount()}.`;
     };
 
-    /*
-     * Produced ZIP that will be used for submissions: one per T33, named after it ("<T33 name>.zip"), holding:
-     *   <T33 name>.t33        the original file
-     *   PNG/Record-....png    every page as a PNG (these become the sample's image gallery on the site)
-     *   SVG/Record-....svg    every page as a still SVG
-     */
+    // Produced ZIP that will be used for submissions. Each contains the T33 and folder for PNG and SVG images
     saveBundleButton.addEventListener("click", async () => {
         let entries = [];
 

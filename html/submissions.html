@@ -4,17 +4,11 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta
-            name="description"
-            content="This page is for submitting archived teletext and non-teletext samples, such as ABC PLUS, that will be archived on the website."
-        />
+        <meta name="description" content="Submit archived teletext, text, and VBI services for inclusion on the website." />
         <!-- Open Graph URLs -->
         <meta property="og:type" content="website" />
         <meta property="og:title" content="North American Teletext Archive - Submissions" />
-        <meta
-            property="og:description"
-            content="This page is for submitting archived teletext and non-teletext samples that will be archived on the website."
-        />
+        <meta property="og:description" content="Submit archived teletext, text, and VBI services for inclusion on the website." />
         <meta property="og:url" content="https://nateletext.com/html/submissions.html" />
         <meta property="og:image" content="https://nateletext.com/images/og-site-image.png" />
         <meta property="og:image:alt" content="North American Teletext Archive" />
@@ -329,7 +323,15 @@
                         </div>
                         <div class="mb-3">
                             <label for="affiliate" class="form-label">Enter station affiliate</label>
-                            <input type="text" name="affiliate" id="affiliate" class="form-control affiliate-input" disabled />
+                            <input
+                                type="text"
+                                name="affiliate"
+                                id="affiliate"
+                                class="form-control affiliate-input"
+                                maxlength="4"
+                                autocapitalize="characters"
+                                disabled
+                            />
                         </div>
                         <div class="mb-3 service-select-options-input">
                             <label for="service" class="form-label">Text/Teletext/VBI service</label>
@@ -347,6 +349,7 @@
                                 <option value="NBCTeletext">NBC Teletext (Teletext)</option>
                                 <option value="PENNTEXT">PENNTEXT (Text)</option>
                                 <option value="SilentRadio">Silent Radio (Data via VBI)</option>
+                                <option value="SSSCabletext">SSS Cabletext (Teletext)</option>
                                 <option value="SSSTeletext">SSS Teletext (Teletext)</option>
                                 <option value="StarSight">StarSight (EPG via VBI)</option>
                                 <option value="Virtext">Virtext (Teletext)</option>
@@ -367,12 +370,12 @@
                         <fieldset class="mb-3" aria-describedby="programTitleHelp">
                             <legend class="form-label fs-6 mb-2">Program title(s)</legend>
                             <div id="program-title-list"></div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="add-program-btn">
+                            <button type="button" class="btn btn-sm btn-outline-success" id="add-program-btn">
                                 <i class="bi bi-plus-lg" aria-hidden="true"></i> Add another program
                             </button>
                             <input type="hidden" name="programTitle" id="programTitle" />
                             <div id="programTitleHelp" class="form-text text-primary">
-                                One program per box. Press Enter or "Add another program" to enter the next program title.
+                                One program per input field. Press "Enter" or "Add another program" to enter the next program title.
                             </div>
                         </fieldset>
                         <div class="mb-3">
@@ -414,10 +417,25 @@
                                     <div class="alert-heading fs-4 fw-bold">NEW</div>
                                     Decode T33 files in-browser using <a href="t33-decode.html" class="fw-bold">this</a> page. This decoder
                                     will export a final, ready-to-upload ZIP file that includes the T33 file and exported PNG and SVG files.
+                                    The period-approprate Panasonic font is the default font option.
                                 </div>
                             </div>
                         </div>
                         <div class="mb-3">
+                            <p class="text-danger fw-bold">
+                                *When submitting T33/T34 and ZIP files, please use the following naming convention:
+                                "DATE_AFFILIATE_NETWORK_SERVICE". If submitting a sample not from a broadcast network, the affiliate is not
+                                required. For services with more than 2 words, use hyphens. Some examples follow:
+                            </p>
+                            <ul class="fw-bold">
+                                <li class="text-danger">1991-01-01_WGN_Acquire</li>
+                                <li class="text-danger">1988-01-01_Discovery_DaTaVizion</li>
+                                <li class="text-danger">1986-01-01_WTBS_Electra ("TBS" after 09/07/1987)</li>
+                                <li class="text-danger">1985-01-01_WCBS_CBS_ExtraVision</li>
+                                <li class="text-danger">1984-01-01_KNBC_NBC_NBC-Teletext</li>
+                                <li class="text-danger">1983-01-01_WTBS_Keyfax</li>
+                                <li class="text-danger">1985-01-01_WHA_Wisconsin-Infotext</li>
+                            </ul>
                             <label for="submissionFile" class="form-label">
                                 <span aria-hidden="true">Provide your submission</span>
                                 <span class="visually-hidden">Provide your submission</span>
@@ -451,10 +469,8 @@
                         <div class="d-none" id="teletext-file-submission">
                             <div class="form-check mb-3 d-none" id="noJsonWrap">
                                 <input class="form-check-input" type="checkbox" name="noJson" id="noJson" aria-describedby="noJsonHelp" />
-                                <label class="form-check-label" for="noJson">I don't have a "final" JSON (send the T34 instead)</label>
-                                <div id="noJsonHelp" class="form-text">
-                                    The "final" JSON will be made from your T34. The sample is reviewed before it's added.
-                                </div>
+                                <label class="form-check-label" for="noJson">Submit T34 instead (no JSON)</label>
+                                <div id="noJsonHelp" class="form-text">The "final" JSON will be made from the provided T34.</div>
                             </div>
                             <div class="mb-3">
                                 <label for="rawFile" class="form-label">Raw teletext stream (T33/T34)</label>
@@ -468,35 +484,46 @@
                                 />
                                 <div id="rawFileHelp" class="form-text">Up to 95 MB.</div>
                             </div>
-                            <!-- WST samples only (shown by add-new-form.js) -->
                             <div class="form-check mb-3 d-none" id="noJsonWrap">
                                 <input class="form-check-input" type="checkbox" name="noJson" id="noJson" aria-describedby="noJsonHelp" />
                                 <label class="form-check-label" for="noJson">I don't have a JSON (send the T34 instead)</label>
                                 <div id="noJsonHelp" class="form-text">
-                                    The final pages JSON will be made from your T34, so the sample is reviewed before it's added to the
-                                    site.
+                                    The "final" JSON used with the WST viewer will be made from the provided T34.
                                 </div>
                             </div>
                             <div class="mb-3 d-none" id="jsonTypeWrap">
-                                <label for="jsonType" class="form-label">Which JSON is this?</label>
+                                <label for="jsonType" class="form-label">Select the JSON type</label>
                                 <select class="form-select" name="jsonType" id="jsonType" aria-describedby="jsonTypeHelp">
-                                    <option value="pages" selected>Final pages JSON</option>
-                                    <option value="session">Session JSON</option>
+                                    <option value="pages" selected>"Final" JSON</option>
+                                    <option value="session">"Session" JSON</option>
                                 </select>
-                                <ul id="jsonTypeHelp" class="form-text ps-3 mb-0 mt-1">
-                                    <li>
-                                        <strong>"Final" JSON:</strong> the finished pages exported from the WST Teletext Editor. This is the
+                                <ul id="jsonTypeHelp" class="mt-3">
+                                    <li class="text-info mb-2">
+                                        <strong>"Final" JSON:</strong> the finished pages exported from the site's WST editor. This is the
                                         file the site's viewer uses.
                                     </li>
-                                    <li>
-                                        <strong>Session JSON:</strong> the editor's working file, saved so the pages can be reopened and
+                                    <li class="text-info">
+                                        <strong>"Session" JSON:</strong> the editor's working file, saved so the pages can be reopened and
                                         cleaned up later. The viewer can't open it; the final pages are exported from it during a review
                                         before the sample is added. This file isn't published.
                                     </li>
                                 </ul>
                             </div>
+                            <div class="form-check mb-3 d-none" id="cleanedWrap">
+                                <input
+                                    class="form-check-input"
+                                    type="checkbox"
+                                    name="cleaned"
+                                    id="cleaned"
+                                    aria-describedby="cleanedHelp"
+                                />
+                                <label class="form-check-label" for="cleaned">Cleaned</label>
+                                <div id="cleanedHelp" class="form-text">
+                                    Check this option if the WST sample was cleaned using the site's editor.
+                                </div>
+                            </div>
                             <div class="mb-3">
-                                <label for="zipFile" class="form-label">Decoded sample (ZIP file)</label>
+                                <label for="zipFile" class="form-label">Complete submission (ZIP file)</label>
                                 <input type="file" name="zipFile" class="form-control" id="zipFile" accept=".zip" />
                                 <div id="zipFileHelp" class="form-text">Up to 95 MB.</div>
                             </div>
@@ -536,7 +563,6 @@
                     </div>
                     <div class="mb-4">
                         <div class="cf-turnstile pb-2" data-sitekey="0x4AAAAAAFacw5QJpyc6MUab"></div>
-                        <!-- Upload progress and the result of each submission (filled in by add-new-form.js) -->
                         <div
                             class="progress mb-3"
                             id="upload-progress"
