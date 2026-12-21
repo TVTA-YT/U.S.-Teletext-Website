@@ -6,10 +6,9 @@ const TICK_MS = 100;
 const FLASH_TICKS = 5;
 
 // The rolling header at the top of each page shows a new header 5 times a second
-// ! CHANGE THIS
-const HEADER_TICKS = 2;
+const HEADER_TICKS = 1;
 
-// If a page has subpages, the next page will show after 10 seconds
+// If a page has subpages, the next page will show after 20 seconds
 const SUBPAGE_TICKS = 200;
 
 // A requested page will appear between 0.4 and 1.2 seconds after it is requested
@@ -90,6 +89,7 @@ const blankRows = () => Array(ROW_COUNT).fill(null);
 const viewer = {
     loadState: "none",
     sourceName: null,
+    service: null,         // the dataset key from the URL (electra, keyfax...)
     pagesByNumber: new Map(),
     pageNumbers: [],
     headersByMagazine: new Map(),
@@ -103,6 +103,7 @@ const viewer = {
     clockStartSeconds: 0,
     loadedAt: 0,
     reveal: null,
+    heldClockSeconds: null,     // the time the header shows while a page is on screen; null while searching (the clock runs)
     entryDigits: "",
     isHolding: false,
     isRevealing: false,
@@ -227,6 +228,7 @@ function sampleFromURL() {
 // & Fetch necessary JSON from Cloudflare
 async function openSample({ service, sample }) {
     const label = `${service} sample ${sample}`;
+    viewer.service = service;
     viewer.loadState = "loading";
     elements.pageInfo.textContent = `Loading ${label}...`;
     render();
@@ -356,6 +358,9 @@ function goToPage(number) {
     viewer.requestedNumber = number;
     viewer.entryDigits = "";
     const isFound = viewer.pagesByNumber.has(number);
+
+    // While searching, the header is live: the clock runs and the page counter rolls
+    viewer.heldClockSeconds = null;
 
     // If viewer has checked the option for rolling page headers, animate it. If page is not found, continue animating the header
     if (elements.rollingOption.checked) {
@@ -610,12 +615,6 @@ function displayRowsFor(subpage) {
     });
 }
 
-
-// & Draw rows as they "arrive", top to bottom, like how a decoder would've received the page (inspired by VHS-Teletext's viewer).
-// * NOTE: Rows not yet drawn show what was on screen before: nothing after a page change, or the previous subpage when the carousel moves on, unless the new subpage has the erase flag (C4)
-
-// This value is per row, so loading a full page takes about 0.6 seconds
-const ROW_REVEAL_MS = 25;
 const ERASE_FLAG = 4;
 
 
@@ -644,7 +643,14 @@ function stepReveal() {
     }
 }
 
-const revealedRowCount = () => Math.floor((performance.now() - viewer.reveal.startedAt) / ROW_REVEAL_MS) + 1;
+// ^ Keyfax decoders drew a page in 4 sweeps of 6 rows, not row by row (seen in a video of Nite-Owl, Keyfax in Chicago).
+// * The broadcast sends rows 1-23 one after another (1982-07-16 capture), so the grouping is the decoder's. A whole page
+// * took about a third of a second to arrive, so each sweep follows the last by about 40 ms
+// * Every WST sample is drawn this way, whatever its service
+const REVEAL_ROWS_PER_SWEEP = 6;
+const REVEAL_SWEEP_MS = 40;
+
+const revealedRowCount = () => (Math.floor((performance.now() - viewer.reveal.startedAt) / REVEAL_SWEEP_MS) + 1) * REVEAL_ROWS_PER_SWEEP;
 
 
 // & The body rows to draw right now: received rows up to the reveal point, the old screen below it
@@ -662,6 +668,9 @@ function showPage(number) {
     viewer.subpageTicks = 0;
     viewer.headerSource = displayedSubpage().rows[0];
     viewer.headerNumber = number;
+
+    // Once the page is found, the header stops at the time it arrived (the clock keeps counting unseen)
+    viewer.heldClockSeconds = liveClockSeconds();
 
     history.replaceState(null, "", `#${number}`);
     startReveal(null);   // a new page starts from a blank screen
@@ -702,10 +711,11 @@ function stepSubpage(direction, { isManual = true } = {}) {
     viewer.displayed.subpageIndex = (viewer.displayed.subpageIndex + direction + count) % count;
     startReveal(displayedSubpage().flags.includes(ERASE_FLAG) ? null : previousRows);
     viewer.subpageTicks = 0;
-    if (!elements.rollingOption.checked) {
-        viewer.headerSource = displayedSubpage().rows[0];
-        viewer.headerNumber = viewer.displayed.number;
-    }
+
+    // A new subpage arrives with its own header, so the header shows that page and the time it came in
+    viewer.headerSource = displayedSubpage().rows[0];
+    viewer.headerNumber = viewer.displayed.number;
+    viewer.heldClockSeconds = liveClockSeconds();
 
     renderPageDetails();
     render();
@@ -870,7 +880,8 @@ function tick() {
     const isFrozen = viewer.isHolding || viewer.entryDigits.length > 0 || !hasCapture();
 
     if (!isFrozen) {
-        const hasRolled = elements.rollingOption.checked && viewer.tickCount % HEADER_TICKS === 0 && rollHeader();
+        // The header only rolls while a page is being searched for; once found, it stays on that page's header
+        const hasRolled = elements.rollingOption.checked && Boolean(viewer.search) && viewer.tickCount % HEADER_TICKS === 0 && rollHeader();
         if (hasRolled) needsDraw = true;
 
         if (viewer.search) {
@@ -897,7 +908,7 @@ function tick() {
 
     // The running clock needs a redraw once a second
     const hasRunningClock = elements.reconstructOption?.checked || viewer.headerTemplates.has(viewer.requestedNumber?.[0]);
-    if (hasRunningClock && hasCapture() && viewer.tickCount % (1000 / TICK_MS) === 0) needsDraw = true;
+    if (hasRunningClock && viewer.heldClockSeconds === null && hasCapture() && viewer.tickCount % (1000 / TICK_MS) === 0) needsDraw = true;
 
     if (needsDraw) render();
 }
@@ -1127,9 +1138,12 @@ function buildHeaderTemplates(headersByMagazine) {
 
 // & A header with the clock at a column set to the running time: one clock for the whole sample, starting from the capture's time
 // * Keeps the service's own separators (":" or ".") and only replaces the digits
+// & The time now on the sample's clock: the capture's time plus how long the sample has been open
+const liveClockSeconds = () => (viewer.clockStartSeconds + Math.floor((Date.now() - viewer.loadedAt) / 1000)) % SECONDS_PER_DAY;
+
 function withRunningClock(row, clockColumn) {
-    const elapsed = Math.floor((Date.now() - viewer.loadedAt) / 1000);
-    const total = (viewer.clockStartSeconds + elapsed) % SECONDS_PER_DAY;
+    // While a page is on screen the header shows the time the page arrived; while searching, the time now
+    const total = viewer.heldClockSeconds ?? liveClockSeconds();
     const digits = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
         .map(value => String(value).padStart(2, "0")).join("");
 
