@@ -1805,6 +1805,13 @@
                     if (candidateScore > bestScore) { best = candidate; bestScore = candidateScore; }
                 }
                 if (best === current || bestScore - currentScore < LIKELY_MARGIN) continue;
+                // ... and never to or from a control code: one changes how everything after it is read, which a few
+                // bits' likelihood can't vouch for (WBBM 1984-12-20: an APB that 16 copies read as CS, parity failing,
+                // taken for APS, whose two bytes of position swallowed the ARCO logo's lettering)
+                // control codes: only a position-format effector (APB..APR) may come in,
+                // and never in place of another control code (APB read as APS on WBBM 1984)
+                if ((current & 0x7F) < 0x20) continue;
+                if ((best & 0x7F) < 0x20 && ((best & 0x7F) < 0x08 || (best & 0x7F) > 0x0D)) continue;
                 // (a repair's reading is taken back only for one three vouched copies hold three to one, and not one
                 // with bits 7 and 6, or 6 and 5, swapped, the misreadings the repairs are for: the index of August 25,
                 // whose first bullet took the "B" of the index of August 26 for its own vouched "@")
@@ -2003,6 +2010,127 @@
      * bytes around.
      */
     const CREDIBLE_MIN_COPIES = 8, CREDIBLE_REACH = 6, CREDIBLE_WINDOW = 24, CREDIBLE_LOCAL_AGREEMENT = 0.75, CREDIBLE_MIN_HOLDERS = 3, CREDIBLE_DOMINANCE = 2, CREDIBLE_SIGNAL = 0.95;
+    /**
+     * JS-only: a record received only once or twice and never intact, under an address no well-received record holds,
+     * whose copies carry nothing but another record's bytes (every block of theirs a suffix check vouched for found, a
+     * packet's worth at a time, in a record of the same channel and version seen four times as often or more), is that
+     * record's page sent under another address, and takes its bytes: its own copies, with packets lost, out of place or
+     * misread, would draw it in pieces (WBBM 1984-12-20 page 107: two damaged copies of page 100's "TELETEXT is Color!"
+     * crayons, one with a packet's worth of bytes too many, one with its last half placed 432 bytes late, voted into
+     * two TELETEXT titles, a black band across the bottom and no crayons).
+     */
+    const TWIN_MAX_SEEN = 2, TWIN_RATIO = 4, TWIN_BLOCK = 28, TWIN_MIN_BLOCKS = 8, TWIN_BLOCK_AGREEMENT = 0.8,
+        TWIN_ALL_BLOCKS = 0.75, NEAR_TWIN_MAX_SEEN = 16, NEAR_TWIN_RATIO = 8, NEAR_TWIN_TAIL = 8, NEAR_TWIN_RUN = 3,
+        NEAR_TWIN_SHARE = 0.02, NEAR_TWIN_TEXT_SPAN = 500;
+    const settleByWellReceivedTwin = (records, entryOf) => {
+        const seven = (bytes) => Array.from(bytes, (byte) => byte & 0x7F);
+        const candidates = records.filter((record) => record.data && record.data.length && isPresentation(record.type) && !record.identity_lost);
+        const textOf = new Map();
+        const foundIn = (twin, block) => {
+            if (!textOf.has(twin)) textOf.set(twin, [seven(twin.data), String.fromCharCode(...seven(twin.data))]);
+            const [bytes, text] = textOf.get(twin);
+            const offsets = new Set();
+            for (let j = 0; j + 6 <= block.length; j += 3) {
+                const probe = block.slice(j, j + 6);
+                if (probe.some((value) => value < 0)) continue;
+                const key = String.fromCharCode(...probe);
+                for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, at + 1)) offsets.add(at - j);
+            }
+            for (const offset of offsets) {
+                if (offset < 0) continue;
+                let judged = 0, agreed = 0;
+                for (let i = 0; i < block.length; i++) {
+                    if (block[i] < 0) continue;
+                    judged++;
+                    if (offset + i < bytes.length && bytes[offset + i] === block[i]) agreed++;
+                }
+                if (agreed >= TWIN_BLOCK_AGREEMENT * judged) return true;
+            }
+            return false;
+        };
+        for (const record of candidates) {
+            if (record.seen > TWIN_MAX_SEEN || record.kept_intact) continue;
+            const entry = entryOf.get(record);
+            if (!entry || !entry.copies || !entry.copies.length || entry.intact_n > 0) continue;
+            // Each copy's blocks: those its suffix check vouched for, and all it holds most of
+            const copies = entry.copies.map(([bytes, present]) => {
+                const vouched = [], held = [];
+                for (let k = 0; k + TWIN_BLOCK <= bytes.length; k += TWIN_BLOCK) {
+                    const block = [], sureBlock = [];
+                    let sure = 0, got = 0;
+                    for (let i = k; i < k + TWIN_BLOCK; i++) {
+                        const level = present && i < present.length ? present[i] : 1;
+                        block.push(level ? bytes[i] & 0x7F : -1);
+                        sureBlock.push(level === 2 ? bytes[i] & 0x7F : -1);
+                        if (level) got++;
+                        if (level === 2) sure++;
+                    }
+                    if (sure >= TWIN_BLOCK * 0.6) vouched.push(sureBlock);
+                    if (got >= TWIN_BLOCK * 0.6) held.push(block);
+                }
+                return [vouched, held];
+            });
+            if (copies.reduce((sum, [vouched]) => sum + vouched.length, 0) < TWIN_MIN_BLOCKS) continue;
+            let twin = null;
+            for (const other of candidates) {
+                if (other === record || other.channel !== record.channel || other.version !== record.version ||
+                    other.address === record.address || other.seen < TWIN_RATIO * record.seen ||
+                    Math.abs(other.data.length - record.data.length) > 2 * TWIN_BLOCK) continue;
+                const fits = copies.every(([vouched, held]) => {
+                    if (!vouched.every((block) => foundIn(other, block))) return false;
+                    let found = 0;
+                    for (const block of held) if (foundIn(other, block)) found++;
+                    return found >= TWIN_ALL_BLOCKS * held.length;
+                });
+                if (fits && (!twin || other.seen > twin.seen)) twin = other;
+            }
+            if (!twin) continue;
+            record.data = [...twin.data];
+        }
+
+        // ... and a record received a few times, of another address or version, that reads as a record received eight
+        // times as often or more but for a byte in fifty, none of them text (in either), each a single byte or a short
+        // run, with nothing but padding at the end where one is longer: that record's page, its copies all misread the
+        // same few bytes (WBBM 1984-12-20 page 100's News Update, seven copies, against page 001's 129: SET COLOR read as
+        // APS throughout, the headline list shifted off the top and the world map striped)
+        for (const record of candidates) {
+            if (record.seen > NEAR_TWIN_MAX_SEEN || record.kept_intact) continue;
+            const data = record.data;
+            let twin = null;
+            for (const other of candidates) {
+                if (other === record || other.channel !== record.channel || other.seen < NEAR_TWIN_RATIO * record.seen) continue;
+                if (other.address === record.address && other.version === record.version) continue;
+                const theirs = other.data, shorter = Math.min(data.length, theirs.length);
+                if (Math.abs(data.length - theirs.length) > NEAR_TWIN_TAIL) continue;
+                const tailOf = data.length > shorter ? data : theirs;
+                let padding = true;
+                for (let i = shorter; i < tailOf.length; i++) if ((tailOf[i] & 0x7F) !== 0) padding = false;
+                if (!padding) continue;
+                let differing = 0, run = 0, ok = true;
+                for (let i = 0; i < shorter && ok; i++) {
+                    if (data[i] === theirs[i]) { run = 0; continue; }
+                    differing++;
+                    if (++run > NEAR_TWIN_RUN || differing > shorter * NEAR_TWIN_SHARE) ok = false;
+                }
+                if (!ok || !differing) continue;
+                // (in text, only a letter read as another letter one bit away, and rarely: a digit or a word that
+                // differs is another edition)
+                const mine = readRoles(data), yours = readRoles(theirs);
+                const letter = (value) => /[A-Za-z]/.test(String.fromCharCode(value & 0x7F));
+                let misspelt = 0;
+                for (let i = 0; i < shorter && ok; i++) {
+                    if (data[i] === theirs[i] || (mine[i] !== ROLE_TEXT && yours[i] !== ROLE_TEXT)) continue;
+                    const flipped = (data[i] ^ theirs[i]) & 0x7F;
+                    if (!letter(data[i]) || !letter(theirs[i]) || (flipped & (flipped - 1)) !== 0) ok = false;
+                    else if (++misspelt * NEAR_TWIN_TEXT_SPAN > shorter) ok = false;
+                }
+                if (ok && (!twin || other.seen > twin.seen)) twin = other;
+            }
+            if (!twin) continue;
+            record.data = [...twin.data];
+        }
+    };
+
     const settleByCredibleCopies = (records, entryOf) => {
         for (const record of records) {
             if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
@@ -2077,6 +2205,114 @@
                 record.data = changed;
                 record.settled_by_credible_copies = count;
             }
+        }
+    };
+
+    /**
+     * JS-only: an APS (0x1C, active position set) takes two bytes of position, row and column. One that some of the
+     * copies read as SET COLOR (0x3C: the two differ in bit 5 alone), or as 0x9C, a bit from both with parity failing,
+     * and that is followed by some other number of
+     * operand bytes, three (a color's) or one, was a SET COLOR; one followed by two, where a quarter of the copies read
+     * it so. (WBBM 1984-12-20's News Update: through the recording
+     * the bit dropped again and again, in copies whose checks passed too, and the vote read SET COLOR as APS four
+     * times on the page; its colors never set, the white panel and its map were drawn in the border's blue stripes,
+     * and the ARCO logo lost its lettering.)
+     */
+    const settleColorsReadAsPositions = (records, readingsOf) => {
+        const APS = 0x1C, SET_COLOR = 0x3C, SHIFTS = new Set([0x0E, 0x0F, 0x1B, 0x19, 0x1D]);
+        for (const [record, alternatives] of readingsOf) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const readingsAt = new Map(alternatives.map(([position, readings]) => [position, readings]));
+            let data = null;
+            for (let position = 0; position < record.data.length; position++) {
+                const current = record.data[position];
+                const code = current & 0x7F;
+                if (code >= 0x20 || SHIFTS.has(code) || (code === APS && current !== APS)) continue;     // (APS: as read with parity right)
+                let operands = 0;
+                while (position + 1 + operands < record.data.length && (record.data[position + 1 + operands] & 0x7F) >= 0x40) operands++;
+                const readings = readingsAt.get(position);
+                if (!readings) continue;
+                let color = 0, total = 0, held = 0;
+                // (a copy that read it with parity failing, 0x9C, is a bit from either)
+                for (const [value, weight] of readings) {
+                    total += weight;
+                    if (value === 0xBC || value === 0x9C) color += weight;
+                    if ((value & 0x7F) === (current & 0x7F)) held += weight;
+                }
+                if (color < 255) continue;
+                // Another control code than APS: only where it reads SET COLOR with operands after it, and most of the
+                // copies read 0x9C or 0xBC, four times as many as hold the code (WBBM's Closed Caption Guide: SET COLOR
+                // before the last rule, read 0x9C by 27 copies and RS by 5; RS won, the rule was drawn in black
+                // across the title)
+                if (current !== APS && (operands === 0 || color * 2 < total || color < 4 * held || color < 2 * 255)) continue;
+                // Two operands fit an APS, and a SET COLOR of two bytes: there, two copies at least and a quarter of
+                // them must have read it so (WBBM's CBS Records ad: SET COLOR "A@", read APS by 21 copies and SET
+                // COLOR by 11; the rest of the screen was drawn in white)
+                if (operands === 2 && (color < 2 * 255 || color * 4 < total)) continue;
+                if (!data) data = [...record.data];
+                data[position] = 0xBC;
+                if (current === APS) continue;
+                // Its operands as well, where most of the copies read one with only its parity bit lost (0x71 for
+                // 0xF1), four times as many as hold the reading that won (the Closed Caption Guide's rule: 0x71 by 27
+                // copies, 0x79 by 5; the same SET COLOR elsewhere on the page reads 0xF1)
+                for (let at = position + 1; at <= position + operands; at++) {
+                    const operandReadings = readingsAt.get(at);
+                    if (!operandReadings) continue;
+                    const weights = new Map();
+                    for (const [value, weight] of operandReadings) weights.set(value, (weights.get(value) || 0) + weight);
+                    const held = weights.get(data[at]) || 0;
+                    for (const [value, weight] of weights) {
+                        if (value & 0x80 || ODD_PARITY[value]) continue;
+                        if (weight < 4 * held || weight < 2 * 255 || !ODD_PARITY[value | 0x80]) continue;
+                        data[at] = value | 0x80;
+                        break;
+                    }
+                }
+            }
+            if (data) record.data = data;
+        }
+    };
+
+    /**
+     * JS-only: a control code the copies split on, followed by the same run of bytes that follows another control code
+     * twice or more elsewhere in the record, is taken to be that one, where the copies support it (read directly, or one
+     * bit from readings that failed parity: a quarter of them at least). (WBBM 1984-12-20's News Update index: after
+     * "Page", the APR that ends each headline's line, followed as the other five by SO, a relative POINT SET and SI, was
+     * read CS with parity failing by 16 copies and APB by 2; APB won, and the first headline was drawn on "Page"'s line.)
+     */
+    const OWN_PATTERN_RUN = 7, OWN_PATTERN_MIN = 2, OWN_PATTERN_SUPPORT = 0.25;
+    const settleControlsByOwnPattern = (records, readingsOf) => {
+        const SHIFTS = new Set([0x0E, 0x0F, 0x1B, 0x19, 0x1D]);
+        for (const [record, alternatives] of readingsOf) {
+            if (!record.data || !isPresentation(record.type) || record.identity_lost) continue;
+            const data = record.data, seven = (at) => data[at] & 0x7F;
+            let changed = null;
+            for (const [position, readings] of alternatives) {
+                if (position + OWN_PATTERN_RUN >= data.length || seven(position) >= 0x20) continue;
+                let total = 0, held = 0;
+                for (const [value, weight] of readings) { total += weight; if (value === data[position]) held = weight; }
+                if (held * 2 >= total) continue;
+                const after = (at) => { for (let k = 1; k <= OWN_PATTERN_RUN; k++) if (seven(at + k) !== seven(position + k)) return false; return true; };
+                const found = new Map();
+                for (let at = 0; at + OWN_PATTERN_RUN < data.length; at++) {
+                    if (at === position || seven(at) >= 0x20 || !after(at)) continue;
+                    found.set(data[at], (found.get(data[at]) || 0) + 1);
+                }
+                if (found.size !== 1) continue;
+                const [[value, count]] = [...found];
+                if (count < OWN_PATTERN_MIN || value === data[position]) continue;
+                // never trade a code-set shift (SO, SI, ESC, SS2, SS3) for anything else, or back
+                if (SHIFTS.has(seven(position)) || SHIFTS.has(value & 0x7F)) continue;
+                let support = 0;
+                for (const [reading, weight] of readings) {
+                    if (reading === value) support += weight;
+                    else if (!ODD_PARITY[reading & 0xFF] && countSetBits((reading ^ value) & 0xFF) === 1) support += weight;
+                }
+                if (support < OWN_PATTERN_SUPPORT * total) continue;
+                if (!changed) changed = [...data];
+                changed[position] = value;
+            }
+            if (changed) record.data = changed;
         }
     };
 
@@ -2275,7 +2511,7 @@
     const SPLICE_MAX_SEEN = 2, SPLICE_MIN_BYTES = 64, SPLICE_PROBE = 24, SPLICE_WINDOW = 28;
     const IDENTITY_MIN_JUDGED = 48, MISREAD_VERSION_RATIO = 20, MISREAD_VERSION_MIN_MAIN = 20, MISREAD_VERSION_AGREEMENT = 0.9;
     const MISADDRESSED_SEEN_RATIO = 4, SAME_IDENTITY_CONTENT = 0.5;
-    const OVERRULE_MIN_COPIES = 3, OVERRULE_SHARE = 0.9;
+    const OVERRULE_MIN_COPIES = 3, OVERRULE_SHARE = 0.9, OVERRULE_STRONG_COPIES = 8, OVERRULE_STRONG_FACTOR = 5;
     const MISNAMED_MAX_SEEN = 2, MISNAMED_SEEN_RATIO = 10, MISNAMED_AGREEMENT = 0.9;
 
     /** A copy's bytes as the content comparisons read them: each byte where it arrived passing parity, else -1. */
@@ -2802,8 +3038,13 @@
                 for (const [value, count] of counts) if (count > agree) { first = value; agree = count; }
                 if (first === null || first === data[i]) continue;
                 if (agree < OVERRULE_MIN_COPIES || !ODD_PARITY[first & 0xFF]) continue;
-                // Where most of them, but fewer than nine in ten, hold another reading, the grammar decides
-                if (agree < received * OVERRULE_SHARE) {
+                // Where most of them, but fewer than nine in ten, hold another reading, the grammar decides: unless
+                // two thirds of them hold it, eight at least, and five times as many as hold the intact copy's (WDBJ
+                // 1988-12-17's index: its lone intact copy read two SOs, 0x0E, as 0x16, against 32 and 36 of the other
+                // copies to 4 and 6; the grammar let the SYN stand, and the menu's POINT SET was drawn as text)
+                const mine = counts.get(data[i]) || 0;
+                const overwhelming = agree >= OVERRULE_STRONG_COPIES && agree * 3 >= received * 2 && agree >= OVERRULE_STRONG_FACTOR * mine;
+                if (agree < received * OVERRULE_SHARE && !overwhelming) {
                     if (agree * 2 > received) contested.push([i, [data[i], first]]);
                     continue;
                 }
@@ -3484,9 +3725,12 @@
             settleCloseBySiblings(built, readingsOf);
             repairFromSiblings(built);
             settleByLikelihood(built, readingsOf, votedOf);
+            settleColorsReadAsPositions(built, readingsOf);
+            settleControlsByOwnPattern(built, readingsOf);
             settleByTemplate(built, readingsOf, votedOf);
             settleSystematicMisreads(built);
             settleByCredibleCopies(built, entryOf);
+            settleByWellReceivedTwin(built, entryOf);
             for (const record of built) if (record.data && isPresentation(record.type)) record.data = repairColorSelects(record.data);
             return built;
         }
