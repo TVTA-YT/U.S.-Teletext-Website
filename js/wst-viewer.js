@@ -6,9 +6,10 @@ const TICK_MS = 100;
 const FLASH_TICKS = 5;
 
 // The rolling header at the top of each page shows a new header 5 times a second
+// ! CHANGE THIS
 const HEADER_TICKS = 1;
 
-// If a page has subpages, the next page will show after 20 seconds
+// If a page has subpages, the next page will show after 10 seconds
 const SUBPAGE_TICKS = 200;
 
 // A requested page will appear between 0.4 and 1.2 seconds after it is requested
@@ -615,6 +616,12 @@ function displayRowsFor(subpage) {
     });
 }
 
+
+// & Draw rows as they "arrive", top to bottom, like how a decoder would've received the page (inspired by VHS-Teletext's viewer).
+// * NOTE: Rows not yet drawn show what was on screen before: nothing after a page change, or the previous subpage when the carousel moves on, unless the new subpage has the erase flag (C4)
+
+// This value is per row, so loading a full page takes about 0.6 seconds
+const ROW_REVEAL_MS = 25;
 const ERASE_FLAG = 4;
 
 
@@ -645,7 +652,7 @@ function stepReveal() {
 
 // ^ Keyfax decoders drew a page in 4 sweeps of 6 rows, not row by row (seen in a video of Nite-Owl, Keyfax in Chicago).
 // * The broadcast sends rows 1-23 one after another (1982-07-16 capture), so the grouping is the decoder's. A whole page
-// * took about a third of a second to arrive, so each sweep follows the last by about 40 ms
+// * took about a third of a second to arrive, so each sweep follows the last by about 85 ms
 // * Every WST sample is drawn this way, whatever its service
 const REVEAL_ROWS_PER_SWEEP = 6;
 const REVEAL_SWEEP_MS = 40;
@@ -840,8 +847,10 @@ function withNewTime(pageHeader, newHeader, pageNumber = null, newNumber = null)
 
     // The page number: where the page's header shows its own number, show the incoming header's number instead
     if (pageNumber && newNumber) {
-        const column = pageText.toUpperCase().indexOf(pageNumber, HEADER_TEXT_START);
-        if (column >= 0 && headerText(newHeader).toUpperCase().slice(column, column + 3) === newNumber) {
+        // A magazine 8 page's header may show its number as 0xx
+        const ownColumn = pageText.toUpperCase().indexOf(pageNumber, HEADER_TEXT_START);
+        const column = ownColumn >= 0 ? ownColumn : pageText.toUpperCase().indexOf(asSentNumber(pageNumber), HEADER_TEXT_START);
+        if (column >= 0 && isHeaderNumber(headerText(newHeader).toUpperCase().slice(column, column + 3), newNumber)) {
             for (let offset = 0; offset < 3; offset++) merged[column + offset] = newHeader[column + offset];
         }
     }
@@ -1001,6 +1010,10 @@ function findClockInHeaders(rows) {
 }
 
 
+// ^ Magazine 8 is sent as magazine 0, and some services print it that way: Keyfax headers on P887 say "P087"
+const asSentNumber = number => number[0] === "8" ? `0${number.slice(1)}` : number;
+const isHeaderNumber = (text, number) => text === number || text === asSentNumber(number);
+
 // & Find the page number: the 3-character field that matches the page each header was received with.
 // * Works with or without a "P" in front (P100 or 100)
 function findPageColumn(headers) {
@@ -1008,7 +1021,7 @@ function findPageColumn(headers) {
     let bestMatches = 0;
 
     for (let column = HEADER_TEXT_START; column <= COLUMN_COUNT - 3; column++) {
-        const matches = headers.filter(header => headerText(header.row).slice(column, column + 3).toUpperCase() === header.number).length;
+        const matches = headers.filter(header => isHeaderNumber(headerText(header.row).slice(column, column + 3).toUpperCase(), header.number)).length;
         if (matches > bestMatches) {
             bestColumn = column;
             bestMatches = matches;
@@ -1026,11 +1039,16 @@ function describeTemplate(template, headers) {
     const pageColumn = findPageColumn(headers);
     const clock = findClock(template, rows, pageColumn);
 
+    // Whether this magazine's headers print magazine 8 as 0 (P087 on P887), so the rebuilt header does the same
+    const isSentAsZero = pageColumn !== null && headers.some(header => header.number[0] === "8"
+        && headerText(header.row).slice(pageColumn, pageColumn + 3).toUpperCase() === asSentNumber(header.number));
+
     return {
         template,
         clockColumn: clock?.column ?? null,
         times: clock?.times ?? [],
-        pageColumn
+        pageColumn,
+        isSentAsZero
     };
 }
 
@@ -1159,6 +1177,7 @@ function reconstructedHeader(pageNumber) {
     const row = withRunningClock(details.template.slice(), details.clockColumn);
 
     if (details.pageColumn !== null) {
+        if (details.isSentAsZero) pageNumber = asSentNumber(pageNumber);
         [...pageNumber].forEach((character, index) => { row[details.pageColumn + index] = character.charCodeAt(0); });
     }
 
