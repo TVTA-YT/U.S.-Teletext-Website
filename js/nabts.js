@@ -1666,7 +1666,7 @@
                     return false;
                 };
                 let changed = 0;
-                for (let i = 0; i < data.length;) {
+                for (let i = 0; i < data.length; ) {
                     if (!sibling.present[i]) { i++; continue; }
                     if (!present[i]) { fixed[i] = theirs[i]; fixedPresent[i] = 1; changed++; i++; continue; }
                     if (same(data[i], theirs[i])) { i++; continue; }
@@ -8195,6 +8195,23 @@
         }
         // "More" chains: which page continues which (explicit extension, or the +1 rule)
         const predecessor = new Map();
+        // JS-only: an explicit link (the More extension) names the page that follows whichever edition of its page
+        // carries it, so it is taken from every edition received, the most-seen first, not only the one standing for
+        // the address (KLFY 1986-03-30: page 000's "Master Index coming up" edition, sent 38 times, links to 000000001,
+        // which draws its headlines and index over it; a later edition seen once does not, and 000000001 was drawn
+        // over that one, in its colors, unreadable)
+        const explicitSeen = new Map(), EXPLICIT_LINK_MIN_SEEN = 3;
+        for (const record of records) {
+            if (!isPresentation(record.type) || record.identity_lost || !record.data?.length) continue;
+            const successor = record.more_address;
+            if (successor === NO_MORE || successor === null || successor === undefined || successor <= record.address) continue;
+            // (an edition received less often than the one standing for its address is not trusted with it: a
+            // damaged copy can read as a link to a neighbouring page)
+            const standing = latestByAddress.get(`${record.channel},${record.address}`);
+            if (standing && standing !== record && record.seen < Math.max(standing.seen, EXPLICIT_LINK_MIN_SEEN)) continue;
+            const key = `${record.channel},${successor}`;
+            if (!explicitSeen.has(key) || record.seen > explicitSeen.get(key)) { explicitSeen.set(key, record.seen); predecessor.set(key, record); }
+        }
         for (const record of latestByAddress.values()) {
             let successor = record.more_address;
             if (successor === NO_MORE) continue;                   // designated elsewhere: the More flag is not used
@@ -8205,6 +8222,7 @@
             }
             // Only forward links continue a chain (decode-orc PR #328)
             if (successor <= record.address) continue;
+            if (explicitSeen.has(`${record.channel},${successor}`)) continue;
             predecessor.set(`${record.channel},${successor}`, record);
         }
         // A sub-page (address not ending in 00) that no page continues is drawn over the nearest lower page
