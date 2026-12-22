@@ -799,7 +799,7 @@ async function buildGalleryImageList(env, identifier) {
             // Check filename against accepted pattern
             if (!GALLERY_FILE_PATTERN.test(baseName)) continue;
 
-            images.push({ filename: baseName, url: galleryImageUrl(object.key) });
+            images.push({ filename: baseName, url: `${galleryImageUrl(object.key)}?v=${object.etag.slice(0, 8)}` });
         }
 
         cursor = listing.truncated ? listing.cursor : undefined;
