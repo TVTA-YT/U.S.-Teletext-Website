@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Messages are announced by screen readers (role="status" in submissions.html)
     function showSubmitStatus(message, type = 'info', extra = null) {
-        statusEl.className = message ? `alert alert-${type} mb-3` : 'mb-3';
+        statusEl.className = message ? `alert theme-${type} mb-3` : 'mb-3';
         statusEl.replaceChildren(...(message ? [message] : []), ...(extra ? [extra] : []));
     }
 
@@ -377,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const serviceSelect = scope.querySelector('.service-select');
         const affiliateInput = scope.querySelector('.affiliate-input');
         const generalInput = scope.querySelector('#submissionFile');
-        const generalWrap = generalInput.closest('.mb-3');
+        const generalWrap = scope.querySelector('#submissionFileWrap') ?? generalInput.parentElement;
         const teletextWrap = scope.querySelector('#teletext-file-submission');
         const rawInput = scope.querySelector('#rawFile');
         const zipInput = scope.querySelector('#zipFile');
@@ -477,7 +477,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const showZip = Boolean(teletext) && !(isWst && noJson) && !isSession;
         const zipOptional = isWst && reviewTicked;
 
-        zipInput.closest('.mb-3')?.classList.toggle('d-none', !showZip);
+        const zipWrap = scope.querySelector('#zipFileWrap') ?? zipInput.parentElement;
+        zipWrap.classList.toggle('d-none', !showZip);
         zipInput.required = showZip && !zipOptional;
         if (!showZip) zipInput.value = '';
         if (zipLabel) zipLabel.textContent = zipOptional ? 'Decoded sample (ZIP file, optional)' : 'Decoded sample (ZIP file)';
@@ -519,7 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const remove = document.createElement('button');
         remove.type = 'button';
-        remove.className = 'btn btn-outline-danger remove-program-btn';
+        remove.className = 'btn btn-outline theme-danger remove-program-btn';
         remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Remove program</span>';
         row.append(remove);
 
@@ -679,8 +680,8 @@ document.addEventListener('DOMContentLoaded', () => {
             row.innerHTML = `
             <span>Sample ${i + 1}: ${networkLabel} - ${serviceLabel} -- ${s.date} -- "${s.programTitle}" -- ${fileLabel}${s.noJson ? ' -- T34 (no JSON), will be reviewed' : s.jsonType === 'session' && getTeletextService(s)?.format === 'WST' ? ' -- session JSON, will be reviewed' : s.reviewRequest ? ' -- review requested' : ''}</span>
             <span>
-                <button type="button" class="btn btn-sm btn-outline-secondary edit-sample" data-index="${i}">Edit</button>
-                <button type="button" class="btn btn-sm btn-outline-danger remove-sample" data-index="${i}">Remove</button>
+                <button type="button" class="btn btn-sm btn-outline theme-secondary edit-sample" data-index="${i}">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline theme-danger remove-sample" data-index="${i}">Remove</button>
             </span>
             `;
             list.appendChild(row)
