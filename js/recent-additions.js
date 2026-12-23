@@ -12,6 +12,7 @@
         "Keyfax": "images/Keyfax_white.png",
         "NBC Teletext": "images/NBC-Teletext_white.png",
         "PENNTEXT": "images/PPTN_white.png",
+        "SSS Cabletext": "images/SSS-1981_white.png",
         "SSS Teletext": "images/SSS_white.png",
         "Virtext": "images/WGN9_white.png",
         "WISINFOTEXT": "images/WHA_white.png",
@@ -152,6 +153,7 @@
         "CBS ExtraVision": { service: "extravision", format: "T33" },
         "Keyfax": { service: "keyfax", format: "T34" },
         "NBC Teletext": { service: "nbcTeletext", format: "T33" },
+        "SSS Cabletext": { service: "sssCabletext", format: "T34" },
         "SSS Teletext": { service: "sssTeletext", format: "T34" },
         "Virtext": { service: "virtext", format: "T34" },
         // Add Wisconsin Infotext's teletext Service_Name here: { service: "wisconsinInfotextTeletext", format: "T34" }

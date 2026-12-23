@@ -225,6 +225,43 @@
                             pages.
                         </p>
                         <hr aria-hidden="true" />
+                        <section id="tips">
+                            <h2 class="h3">Tips</h2>
+                            <p>Before getting started, here are some tips that might be helpful:</p>
+                            <ul>
+                                <li>
+                                    When working with Electra samples, you may see pages in the 300 and 800 range. These pages should be
+                                    deleted since these are data services being interpreted as teletext pages. To delete multiple pages at
+                                    once, click the checkbox next to the first page to delete, hold the "Shift" key, scroll down to the
+                                    final page to delete, then click its checkbox. All pages in that range will now be checked. Click
+                                    "Removed checked" to delete all these pages at once. Keyfax samples may also have these pages.
+                                </li>
+                                <li class="mt-4">
+                                    If a sample has cable news service pages (AP/Reuters/UPI), cleaning those is not required as it can be a
+                                    bit tedious; I (the website creator) can work with those myself. Simply export the session JSON and
+                                    submit that using the Submissions page; I'll take care of those pages when I can.
+                                </li>
+                                <li class="mt-4">
+                                    When working with Electra from 1991-1993 and SSS Teletext, you may see some scrambled pages, usually for
+                                    the SportScreen service. Here's my recommended approach for dealing with those:
+                                    <ol>
+                                        <li>Ignore these pages initially. Focus on seeing if other pages need editing.</li>
+                                        <li class="mt-4">Export both the final and session JSON files.</li>
+                                        <li class="mt-4">
+                                            Click on each scrambled page and click the "Unscramble SportScreen" button to descramble the
+                                            page. I hardly edit these pages, so if you spot minor mistakes, just leave them be since they
+                                            may have been part of the original page.
+                                        </li>
+                                        <li class="mt-4">Export the PNGs.</li>
+                                        <li class="mt-4">
+                                            While trying to exit the page, you may see an alert saying that you have unsaved changes. Since
+                                            the only changes were descrambling certain pages, you do not need to save the file again.
+                                        </li>
+                                    </ol>
+                                </li>
+                            </ul>
+                        </section>
+                        <hr aria-hidden="true" />
                         <section id="getting-started">
                             <h2 class="h3 fg-primary">Getting Started</h2>
                             <p>
@@ -268,6 +305,16 @@
                                 </strong>
                                 You <strong>cannot</strong> open the final JSON file, saved as <code>.final.json</code>, in the editor.
                             </p>
+                            <h2 class="h5">Export as T34 (NTSC)</h2>
+                            <p>Export a clean T34.</p>
+                            <h2 class="h5">Export as T42 (PAL)</h2>
+                            <p>Export a clean T42.</p>
+                            <h2 class="h5">This page as PNG (960 x 1000)</h2>
+                            <p>To save only the current page as a PNG file, click this option.</p>
+                            <h2 class="h5">All pages as PNGs (ZIP)</h2>
+                            <p>Use this option to save all pages as PNG files. These will be downloaded as a ZIP file.</p>
+                            <h2 class="h5">Rebuild final page</h2>
+                            <p>To erase all edits, click this to show the page before edits were applied.</p>
                             <h2 class="h5">This page as PNG (960 x 1000)</h2>
                             <p>To save only the current page as a PNG file, click this option.</p>
                             <h2 class="h5">All pages as PNGs (ZIP)</h2>
@@ -283,6 +330,11 @@
                                 <p>
                                     The editor will highlight empty rows missing from the final page in red. This is enabled by default, but
                                     can be disabled if you so choose. Not adding empty rows does not affect the final result.
+                                </p>
+                                <h2 class="h5">Show control codes</h2>
+                                <p>
+                                    The editor will show some of the control codes used on the page. To see what the control code does, put
+                                    the cursor in a cell with the control code. Its action will be displayed below the editing window.
                                 </p>
                                 <h2 class="h5">Reveal concealed text</h2>
                                 <p>
@@ -330,6 +382,19 @@
                                 </p>
                             </section>
                             <hr aria-hidden="true" />
+                            <section id="import-session">
+                                <h2 class="h5">Importing pages from Session JSON</h2>
+                                <p>
+                                    As you edit more samples, the number of session JSON files you have will increase. These can be useful
+                                    for samples with damaged pages that can't be recovered. Using this function, you can import a clean page
+                                    from one sample into another sample. To do this, click "Import page from session..." and select once of
+                                    your previously saved session JSON files. After a few seconds, you'll see a thumbnail image appear above
+                                    the editing window. To import the page, click "Import page". If a page has subpages, use the selection
+                                    dropdown to choose the correct subpage to replace. When you're done, click "Close session" to close the
+                                    thumbnail.
+                                </p>
+                            </section>
+                            <hr aria-hidden="true" />
                             <section id="pages">
                                 <h2 class="h5">Pages</h2>
                                 <ol>
@@ -357,7 +422,12 @@
                                         <strong>Restore last removed</strong>: Restores the previously removed page. Click again to go back
                                         another step.
                                     </li>
+                                    <li><strong>Rejoin</strong>: Add a splitted subpage back to its original page.</li>
                                     <li><strong>Restore all removed</strong>: Brings back every removed page at once.</li>
+                                    <li>
+                                        <strong>Unscramble SportScreen</strong>: Scramble/re-scramble encrypted SportScreen and Mel
+                                        Stewart's Picks pages (seen in Electra and SSS Teletext).
+                                    </li>
                                 </ol>
                             </section>
                             <hr aria-hidden="true" />
@@ -484,6 +554,11 @@
                                 <h2 class="h3 fg-primary">Page</h2>
                                 <h2 class="h4">Number / Subcode</h2>
                                 <p>This shows the current page's number and subcode. This cannot be edited.</p>
+                                <h2 class="h4">Subpage</h2>
+                                <p>
+                                    This will change the order of a highlighted subpage, which is useful is subpages are out of order.
+                                    Clicking "Reset order" will reset the order of the subpages.
+                                </p>
                                 <h2 class="h4">Character Map</h2>
                                 <p>
                                     This shows all current available characters in the font. "Text" characters are shown by default. To

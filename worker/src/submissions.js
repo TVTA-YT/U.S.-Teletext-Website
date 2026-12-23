@@ -1,39 +1,38 @@
 /* SETTINGS */
 
-// ^ Datasets whose submissions wait for approval instead of publishing automatically
-// Set "requiresReview" to true to hold every sample of a service. Otherwise only samples whose contributor ticked
-// "Have this sample reviewed" on the form are held (see "review_requested")
+// ^ Per-service review. For Keyfax, use "WTBS" for the network if "TBS" is selected on the form
 const SUBMISSION_SETTINGS = {
     electra: { requiresReview: false },
-    keyfax: { requiresReview: false }
+    keyfax: { requiresReview: false, networkNames: { TBS: "WTBS" } }
 };
 
-// ^ Form fields contributors fill in, keyed by column name. A field is only written to a table that has that column.
-// Fields marked "forName" are always kept because they're part of the file name (e.g. "Affiliate" for an ExtraVision sample from a CBS affiliate)
+// ^ Form fields contributors fill in, keyed by column name. A field is only written to a table that has that column
+// * Fields marked "forName" are always kept because they're part of the file name (e.g. "Affiliate" for an ExtraVision sample from a CBS affiliate)
 const FORM_FIELDS = {
     Date: { required: true, pattern: /^\d{4}-\d{2}-\d{2}$/ },
     Network: { required: true, max: 80, forName: true },
-    Affiliate: { max: 80, forName: true },
+    Affiliate: { max: 4, forName: true },
     Service_Name: { max: 80, forName: true },
     Program_Title: { max: 500 },
     Tape_Type: { max: 40 },
     Tape_Speed: { max: 20 },
-    Notes: { max: 4000 }
+    Notes: { max: 4000 },
+    Cleaned: { pattern: /^(Yes|No)$/ }
 };
 
 // ^ Networks whose file names include the affiliate: "YYYY-MM-DD_AFFILIATE_NETWORK_SERVICE"
 const AFFILIATE_NETWORKS = ["CBS", "NBC"];
 
-// ^ How the "Month" column is stored: "name" (January) or "number" (1)
+// ^ How the month inside the "Month" database table column is stored
 const MONTH_STYLE = "name";
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"];
 
-// ^ Must match "ZIP_ROOT" and "GALLERY_IMAGE_PREFIX" in index.js
+// ^ Must match "ZIP_ROOT" and "GALLERY_IMAGE_PREFIX" in "Index" JS file
 const ZIP_ROOT = "";
 const GALLERY_IMAGE_PREFIX = "gallery-images/";
 
-// ^ Where a gallery's manifest is stored. Must match galleryKey() in index.js
+// ^ Where a gallery's manifest is stored
 const galleryManifestKey = identifier => `gallery/gallery-${identifier}.json`;
 
 // ^ The NAT ID format: "NAT_" and 7 digits
@@ -45,17 +44,15 @@ const MAX_IMAGE_MB = 10;
 const IMAGE_EXTENSIONS = { ".png": "image/png" };
 
 // ^ The gallery image used as the table's "Thumbnail", in order of preference ("vX" = any version).
-// The first pattern that matches wins; if several images match it, the lowest-numbered one is used.
-// If none match, the first image (in page/record order) is used
 const THUMBNAIL_PATTERNS = [
-    /^Record-0+-0+-v[A-Za-z0-9]+(?:-\d+)?\.png$/i,            // Record-000-000-vX (ExtraVision, NBC Teletext)
-    /^Page-100-2\.png$/i,                                       // Page-100-2
-    /^100_0000(?:_v\d+[a-z]?)?\.png$/i,                         // 100_0000, 100_0000_v1m
-    /^P100-0000(?:-subpage-\d+)?\.png$/i,                       // P100-0000-subpage-X
-    /^Page-100-0000(?:-version-\d+-of-\d+)?\.png$/i            // Page-100-0000-version-X-of-X
+    /^Record-0+-0+-v[A-Za-z0-9]+(?:-\d+)?\.png$/i,
+    /^Page-100-2\.png$/i,
+    /^100_0000(?:_v\d+[a-z]?)?\.png$/i,
+    /^P100-0000(?:-subpage-\d+)?\.png$/i,
+    /^Page-100-0000(?:-version-\d+-of-\d+)?\.png$/i
 ];
 
-// ^ Publishing: give up after 3 failed attempts; a run that stops partway is retried after 30 minutes
+// ^ Make 3 attempts to publish a new teletext submission. If publishing stops, retry after 30 minutes
 const MAX_ATTEMPTS = 3;
 const STUCK_MINUTES = 30;
 
@@ -63,7 +60,7 @@ const STUCK_MINUTES = 30;
 const BATCH_MINUTES = 60;
 const MAX_SAMPLES_PER_BATCH = 50;
 
-// ^ Files over this size are sent in parts (Cloudflare refuses requests over 100 MB on the Free plan)
+// ^ Files over this size are sent in parts
 const SINGLE_UPLOAD_MAX_BYTES = 95 * 1024 * 1024;
 
 // ^ Size of each part of a large upload. R2 needs every part but the last to be the same size (at least 5 MB)
@@ -79,12 +76,7 @@ const FILE_SLOTS = {
 
 /* ROUTER */
 
-/*
-* & Handle every /api/submissions* and /api/admin/sample-submissions* request. Returns null for any other path.
-* options.galleryFilePattern: GALLERY_FILE_PATTERN from index.js (the image names the gallery accepts)
-* options.isAdmin(request, env): admin check for signed-in accounts (index.js passes one built on auth.js getSessionUser()).
-*   The ADMIN_KEY also works, for curl or scripts
-*/
+// & Handle every /api/submissions* and /api/admin/sample-submissions* request. Returns null for any other path.
 export async function handleSubmissions(request, env, ctx, tables, options = {}) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -97,24 +89,22 @@ export async function handleSubmissions(request, env, ctx, tables, options = {})
 
     try {
         if (isAdminRoute) {
-            // Either a signed-in admin (options.isAdmin, from auth.js) or the ADMIN_KEY
+
+            // Either a signed-in admin or use of the admin key
             const isAdmin = (options.isAdmin && await options.isAdmin(request, env)) || await hasAdminKey(request, env, url);
 
             if (!isAdmin) return jsonResponse({ error: "Unauthorized" }, 401);
             return await handleAdminRoutes(request, env, tables, url, options);
         }
 
-        // POST /api/submissions/session
         if (path === "/api/submissions/session" && method === "POST") {
             return await startBatch(request, env);
         }
 
-        // POST /api/submissions
         if (path === "/api/submissions" && method === "POST") {
             return await createSubmission(request, env, tables);
         }
 
-        // Everything else is /api/submissions/<id>/...
         const match = path.match(/^\/api\/submissions\/([0-9a-f-]{36})(\/.*)?$/);
         if (!match) return jsonResponse({ error: "Not found" }, 404);
 
@@ -138,7 +128,7 @@ export async function handleSubmissions(request, env, ctx, tables, options = {})
 
 /* DATASETS AND FILE NAMES */
 
-// & Find a dataset that can take submissions (by key or table name), or null
+// & Find a dataset that can take submissions by key, table name, or null
 function getSubmissionDataset(tables, datasetName) {
     const normalizedName = String(datasetName ?? "").trim().toLowerCase();
 
@@ -160,20 +150,17 @@ function getSubmissionDataset(tables, datasetName) {
         key,
         config,
         settings: SUBMISSION_SETTINGS[key] ?? {},
-        // NABTS: the .t33. WST: a .t34, only when the contributor has no JSON ("t34_only")
         rawExtension: config.isNabts ? ".t33" : ".t34",
-
-        // The file each format's viewer reads: NABTS = the raw .t33 ("raw"), WST = the final pages JSON ("pages")
         viewerSlot: config.isNabts ? "raw" : "pages"
     };
 }
 
-// & Service name from the form, or the table name with "_" turned into spaces (e.g. "NBC_Teletext" -> "NBC Teletext")
+// & Service name from the form. If a database table uses underscores, replace with a space
 function getServiceName(metadata, config) {
     return metadata.Service_Name || config.table.replace(/_/g, " ");
 }
 
-// & Build the standard file name: "YYYY-MM-DD_AFFILIATE_NETWORK_SERVICE" (affiliate only for CBS/NBC), e.g. "1984-03-05_WLWT_NBC_NBC-Teletext"
+// & Build the standard file name: "YYYY-MM-DD_AFFILIATE_NETWORK_SERVICE" (affiliate only listed for CBS and NBC)
 function buildFileBase(metadata, config) {
     const parts = [metadata.Date];
 
@@ -183,7 +170,7 @@ function buildFileBase(metadata, config) {
 
     parts.push(metadata.Network, getServiceName(metadata, config));
 
-    // Characters that can't be in a file name are removed, and spaces become hyphens ("NBC Teletext" -> "NBC-Teletext")
+    // Characters that can't be in a file name are removed. Spaces in a service name become hyphens
     return parts
         .map(value => String(value).replace(/[\/\\:*?"<>|\u0000-\u001F]/g, "").trim().replace(/\s+/g, "-"))
         .join("_");
@@ -192,11 +179,11 @@ function buildFileBase(metadata, config) {
 
 /* PUBLIC ROUTES */
 
-// & POST /api/submissions/session: one Turnstile check for the whole list of samples. Returns a signed batch token
+// & One Turnstile check for the whole list of submissions, which returns a signed batch token
 async function startBatch(request, env) {
     const body = await request.json().catch(() => ({}));
 
-    // The form's hidden "Leave this empty" field: only bots fill it in
+    // The form's hidden "Leave this empty" field that only bots fill in
     if (body.honeypot) return jsonResponse({ error: "Submission rejected" }, 400);
 
     const ip = request.headers.get("CF-Connecting-IP") || "";
@@ -213,7 +200,7 @@ async function startBatch(request, env) {
     return jsonResponse({ batchToken: `${payload}.${signature}`, maxSamples: MAX_SAMPLES_PER_BATCH });
 }
 
-// & POST /api/submissions: check the batch token and the form, then create the submission
+// & Check the batch token and the form, then create the submission
 async function createSubmission(request, env, tables) {
     let body;
     try {
@@ -229,7 +216,7 @@ async function createSubmission(request, env, tables) {
 
     const batch = await env.DB.prepare(`SELECT COUNT(*) AS count FROM sample_submissions WHERE batch_id = ?`).bind(batchId).first();
     if (batch.count >= MAX_SAMPLES_PER_BATCH) {
-        return jsonResponse({ error: `Up to ${MAX_SAMPLES_PER_BATCH} samples can be sent at once.` }, 429);
+        return jsonResponse({ error: `Up to ${MAX_SAMPLES_PER_BATCH} submissions can be sent at once.` }, 429);
     }
 
     const dataset = getSubmissionDataset(tables, body.dataset);
@@ -238,21 +225,18 @@ async function createSubmission(request, env, tables) {
     const { values, errors } = validateFields(dataset.config, body.fields || {});
     if (errors.length) return jsonResponse({ error: "Invalid fields", details: errors }, 400);
 
-    // The uploader name is optional on the form; samples without one are credited as "Anonymous"
+    // For Keyfax, change "TBS" to "WTBS"
+    const eraNetwork = dataset.settings.networkNames?.[values.Network?.toUpperCase()];
+    if (eraNetwork) values.Network = eraNetwork;
+
+    // Submissions without a name are marked as "Anonymous"
     const contributorName = cleanString(body.contributorName, 120) || "Anonymous";
     const contributorEmail = cleanString(body.contributorEmail, 254);
-
-    // Reference code from the contributor's account log (My Submissions), if signed in
     const accountRef = cleanString(body.accountRef, 64);
-
-    // The contributor ticked "Have this sample reviewed before it's added to the site"
     const reviewRequested = body.requestReview === true ? 1 : 0;
-
-    // WST only: the contributor has no JSON and sends the T34 instead (always held, so the JSON can be made from it)
     const t34Only = !dataset.config.isNabts && body.t34Only === true ? 1 : 0;
-
-    // WST only: the JSON is a session JSON, not the final pages JSON (always held: the viewer can't open a session)
     const sessionJson = !dataset.config.isNabts && !t34Only && body.jsonType === "session" ? 1 : 0;
+    if (t34Only || sessionJson) delete values.Cleaned;
 
     if (contributorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contributorEmail)) {
         return jsonResponse({ error: "Invalid email" }, 400);
@@ -276,15 +260,17 @@ async function createSubmission(request, env, tables) {
         id,
         uploadToken,
         fileBase,
-        // Which upload the viewer needs: "raw" (.t33) for NABTS, "pages" (.json) for WST
+
+        // Which upload the viewer needs
         viewerSlot: dataset.viewerSlot,
+
         maxUploadMB: getMaxUploadMB(env),
         maxImageMB: MAX_IMAGE_MB,
         maxImages: MAX_IMAGES
     }, 201);
 }
 
-// & PUT /api/submissions/<id>/files/<slot>
+// & Upload files
 async function uploadFile(request, env, tables, id, slot) {
     const submission = await loadWithUploadToken(request, env, id);
     if (submission instanceof Response) return submission;
@@ -296,12 +282,7 @@ async function uploadFile(request, env, tables, id, slot) {
     return saveFile(request, env, tables, submission, slot);
 }
 
-/*
-* & Large files, sent in parts of PART_SIZE_BYTES (each request stays under Cloudflare's 100 MB limit):
-*   POST /api/submissions/<id>/files/<slot>/parts                         Start ("X-File-Name", "X-File-Size", "X-Content-Encoding")
-*   PUT  /api/submissions/<id>/files/<slot>/parts?uploadId=<id>&part=<n>  One part (1, 2, 3...)
-*   POST /api/submissions/<id>/files/<slot>/parts/complete?uploadId=<id>  Finish: {"parts": [{"partNumber", "etag"}, ...]}
-*/
+// & Large files, sent in parts of PART_SIZE_BYTES
 async function uploadFileInParts(request, env, tables, url, id, slot, action) {
     const submission = await loadWithUploadToken(request, env, id);
     if (submission instanceof Response) return submission;
@@ -321,7 +302,7 @@ async function handleFileParts(request, env, tables, url, submission, slot, acti
     const method = request.method;
     const maxBytes = getMaxUploadMB(env) * 1024 * 1024;
 
-    // Start: check the file like a normal upload, then create the upload in R2
+    // Check the file like a normal upload, followed by creating the upload in R2
     if (action === "" && method === "POST") {
         const size = Number(request.headers.get("X-File-Size"));
         if (!size) return jsonResponse({ error: "X-File-Size required" }, 411);
@@ -333,7 +314,6 @@ async function handleFileParts(request, env, tables, url, submission, slot, acti
         return jsonResponse({ uploadId: upload.uploadId, partSize: PART_SIZE_BYTES }, 201);
     }
 
-    // The key isn't sent by the browser: it's the same one checkUpload() gave when the upload started
     const uploadId = url.searchParams.get("uploadId") || "";
     if (!uploadId) return jsonResponse({ error: "uploadId required" }, 400);
 
@@ -359,7 +339,7 @@ async function handleFileParts(request, env, tables, url, submission, slot, acti
         }
     }
 
-    // Finish: join the parts into one file, then record it like a normal upload
+    // Join the parts into one file. Record as normal upload
     if (action === "/complete" && method === "POST") {
         const body = await request.json().catch(() => ({}));
         const parts = Array.isArray(body.parts)
@@ -385,11 +365,7 @@ async function handleFileParts(request, env, tables, url, submission, slot, acti
     return jsonResponse({ error: "Not found" }, 404);
 }
 
-/*
-* & Check an upload before it's saved. Returns a Response (the error) or where to save it: { key, httpMetadata }.
-* The uploaded name only decides the file type. Raw and ZIP files always get the standard name.
-* The WST JSON may be sent gzip-compressed ("X-Content-Encoding: gzip"). It's stored compressed and served that way to the viewer
-*/
+// & Check an upload before it's saved. This returns a response (error) or where to save it
 function checkUpload(env, dataset, submission, slot, headers, size) {
     const maxMB = getMaxUploadMB(env);
     if (size > maxMB * 1024 * 1024) return jsonResponse({ error: `File too large (max ${maxMB} MB)` }, 413);
@@ -398,7 +374,7 @@ function checkUpload(env, dataset, submission, slot, headers, size) {
     const encoding = (headers.get("X-Content-Encoding") || "").toLowerCase();
 
     if (slot === "raw" && !dataset.config.isNabts && !submission.t34_only) {
-        return jsonResponse({ error: "WST samples are sent as a JSON. To send the T34 instead, tick \"I don't have a JSON\"" }, 400);
+        return jsonResponse({ error: "WST samples are sent as a JSON. To send the T34 instead, check the \"Submit T34 instead (no JSON)\" checkbox" }, 400);
     }
     if (slot === "raw" && extension !== dataset.rawExtension) {
         return jsonResponse({ error: `Raw file must be a ${dataset.rawExtension} file` }, 400);
@@ -423,7 +399,7 @@ function checkUpload(env, dataset, submission, slot, headers, size) {
     };
 }
 
-// & Where a slot's file is saved in "INCOMING": "submissions/<id>/<slot>/<file name>"
+// & Where a slot's file is saved in "INCOMING"
 function uploadTarget(dataset, submission, slot) {
     const extension = { raw: dataset.rawExtension, zip: ".zip", pages: ".json" }[slot];
     const fileName = slot === "pages" ? "pages.json" : `${submission.file_base}${extension}`;
@@ -448,7 +424,7 @@ async function saveFile(request, env, tables, submission, slot) {
     return await recordFile(env, submission, slot, target.key, size);
 }
 
-// & Record a saved file on the submission, and remove the file it replaces
+// & Record a saved file on the submission and remove the file it replaces
 async function recordFile(env, submission, slot, key, size) {
     const previousKey = submission[`${slot}_key`];
     if (previousKey && previousKey !== key) await env.INCOMING.delete(previousKey);
@@ -463,7 +439,7 @@ async function recordFile(env, submission, slot, key, size) {
     return jsonResponse({ ok: true, slot, fileName, size });
 }
 
-// & PUT /api/submissions/<id>/images
+// & Upload images
 async function uploadImage(request, env, id, options) {
     const submission = await loadWithUploadToken(request, env, id);
     if (submission instanceof Response) return submission;
@@ -516,23 +492,20 @@ async function saveImage(request, env, submission, options) {
     return jsonResponse({ ok: true, path: relativePath });
 }
 
-// & POST /api/submissions/<id>/complete: check the files, then queue the submission (or hold it for review)
+// & Check the files first, then queue the submission or hold for review
 async function completeSubmission(request, env, ctx, tables, id) {
     const submission = await loadWithUploadToken(request, env, id);
     if (submission instanceof Response) return submission;
 
-    // Already completed
+    // If already completed
     if (submission.status !== "uploading") return jsonResponse({ status: submission.status });
 
-    // A ZIP isn't needed yet when the sample will be reviewed by you: a T34 sent without a JSON hasn't been decoded,
-    // and a contributor who asks for a review (or sends a session JSON) may leave the ZIP out. You add the ZIP before approving
+    // A ZIP isn't needed when the submission will be reviewed
     const isReviewed = submission.t34_only || submission.review_requested || submission.session_json;
     const check = await checkFiles(env, submission, getSubmissionDataset(tables, submission.dataset), { requireZip: !isReviewed });
     if (!check.ok) return jsonResponse({ error: check.error }, 400);
-
-    const dataset = getSubmissionDataset(tables, submission.dataset);
-    // Held for review if the service always needs it, or the contributor asked for it
-    // (A T34 without a JSON, or a session JSON, is always held: the final pages JSON has to be made first)
+    const dataset = getSubmissionDataset(tables, submission.dataset)
+    // Held for review if the service always needs it  or if the contributor requested it
     const status = dataset.settings.requiresReview || isReviewed ? "held" : "queued";
 
     await updateSubmission(env, id, { status, zip_entries: JSON.stringify(check.entries) });
@@ -540,8 +513,7 @@ async function completeSubmission(request, env, ctx, tables, id) {
     const metadata = JSON.parse(submission.metadata);
     const serviceName = getServiceName(metadata, dataset.config);
 
-    // Samples that publish automatically get their NAT ID now, so the alerts can include it.
-    // Held samples get theirs when they publish, and are only announced publicly then
+    // Samples that publish automatically get an assigned NAT ID. Held samples get an ID when published
     let natId = null;
     if (status === "queued") {
         try {
@@ -553,23 +525,23 @@ async function completeSubmission(request, env, ctx, tables, id) {
         }
     }
 
-    // Why the sample is held: the contributor asked (the WST "Have this sample reviewed" checkbox), or the service always is
+    // A submission is marked as needing review if the contributor requested it or if the service always requires manual review
     const reviewNotice = status !== "held" ? null
         : submission.t34_only
             ? "⚠️ T34 ONLY: The contributor doesn't have a JSON or a ZIP. Make the final pages JSON and the ZIP from the T34, upload them (and the gallery images), then approve:\n" +
-            `GET  /api/admin/sample-submissions/${id}/files/raw    (the T34)\n` +
+            `GET  /api/admin/sample-submissions/${id}/files/raw (the T34)\n` +
             `node tools/finish-sample.mjs ${id} --json <pages.json> --zip <sample.zip>`
             : submission.session_json
-                ? `⚠️ SESSION JSON: The contributor sent the editor's session JSON, which the viewer can't open. Export the final pages JSON from it${submission.zip_key ? "" : " and make the ZIP"}, upload ${submission.zip_key ? "it" : "them"}, then approve:\n` +
+                ? `⚠️ SESSION JSON: The contributor sent a "Session" JSON. Export "Final" JSON${submission.zip_key ? "" : " and make the ZIP"}, upload ${submission.zip_key ? "it" : "them"}, then approve:\n` +
                 `GET  /api/admin/sample-submissions/${id}/files/pages  (the session JSON)\n` +
                 `node tools/finish-sample.mjs ${id} --json <pages.json>${submission.zip_key ? "" : " --zip <sample.zip>"}`
                 : submission.review_requested && !submission.zip_key
-                    ? "⚠️ REVIEW REQUESTED (NO ZIP): The contributor asked for this sample to be checked, and didn't send a ZIP. Make the ZIP, upload it (and the gallery images), then approve:\n" +
+                    ? "⚠️ REVIEW REQUESTED (NO ZIP): The contributor asked for this sample to be checked. No ZIP provided. Make the ZIP, upload it (and the gallery images), then approve:\n" +
                     `GET  /api/admin/sample-submissions/${id}/files/pages  (the final pages JSON)\n` +
                     `node tools/finish-sample.mjs ${id} --zip <sample.zip>`
                     : submission.review_requested
-                        ? "⚠️ REVIEW REQUESTED: The contributor asked for this sample to be checked before it's added to the site. It won't be published until you approve it."
-                        : "⚠️ REVIEW NEEDED: Every sample of this service is held for review. It won't be published until you approve it.";
+                        ? "⚠️ REVIEW REQUESTED: The contributor asked for this sample to be checked before it's added. It won't be published until approved."
+                        : "⚠️ REVIEW NEEDED: Every sample of this service is held for review. It won't be published until approved.";
 
     const details = [
         reviewNotice,
@@ -584,7 +556,7 @@ async function completeSubmission(request, env, ctx, tables, id) {
         metadata.Notes ? `Notes: ${metadata.Notes}` : null,
         "",
         status === "held"
-            ? "This sample is waiting for your review. Download it, then approve or reject it:"
+            ? "This sample is waiting for review:"
             : submission.images_count > 0
                 ? "This image gallery will be published automatically within a few minutes."
                 : "This sample will be published automatically within a few minutes.",
@@ -597,7 +569,7 @@ async function completeSubmission(request, env, ctx, tables, id) {
     ctx.waitUntil(notify(env,
         `New ${serviceName} submission${status !== "held" ? ""
             : submission.t34_only ? " (T34 only, needs JSON)"
-                : submission.session_json ? " (session JSON, needs pages JSON)"
+                : submission.session_json ? " (session JSON, needs final JSON)"
                     : submission.review_requested && !submission.zip_key ? " (review requested, needs ZIP)"
                         : submission.review_requested ? " (review requested)" : " (needs review)"}: ${submission.file_base}`,
         details
@@ -606,7 +578,7 @@ async function completeSubmission(request, env, ctx, tables, id) {
     return jsonResponse({ status });
 }
 
-// & GET /api/submissions/<id>: status for the uploader (the NAT ID is included once published)
+// & Status for the uploader
 async function getUploaderStatus(request, env, id) {
     const submission = await loadWithUploadToken(request, env, id);
     if (submission instanceof Response) return submission;
@@ -617,30 +589,23 @@ async function getUploaderStatus(request, env, id) {
     });
 }
 
-// & Make sure the viewer file (NABTS: .t33, WST: the JSON, or .t34 if "t34_only") and the ZIP were uploaded, and the ZIP can be read.
-// |requireZip| is false only when a T34-only sample is completed: it has no ZIP until you add one
+// & Make sure the viewer file and the ZIP were uploaded and that the ZIP can be read
 async function checkFiles(env, submission, dataset, { requireZip = true } = {}) {
     const isNabts = dataset.config.isNabts;
-
-    // NABTS: the .t33. WST: the JSON (final pages or session), or the .t34 when the contributor has no JSON
     const usesRaw = isNabts || submission.t34_only;
     const viewerKey = usesRaw ? submission.raw_key : submission.pages_key;
     const viewerName = isNabts ? "T33 file" : submission.t34_only ? "T34 file" : "WST JSON";
-
     if (!viewerKey) return { ok: false, error: `The ${viewerName} is required` };
     if (requireZip && !submission.zip_key) return { ok: false, error: `Both the ${viewerName} and the ZIP are required` };
-
     const viewerFile = await env.INCOMING.head(viewerKey);
     const zip = submission.zip_key ? await env.INCOMING.head(submission.zip_key) : null;
-
     if (!viewerFile || (submission.zip_key && !zip)) return { ok: false, error: "Upload missing, please try again" };
     if (viewerFile.size === 0) return { ok: false, error: `The ${viewerName} is empty` };
 
-    // The browser checks the whole JSON before uploading. Here only its first bytes are read:
-    // parsing a large file in the Worker could go over the free plan's CPU limit
+    // The browser checks the whole JSON before uploading. Only read the first bytes
     if (!isNabts && submission.pages_key) {
         const text = (await readJsonStart(env.INCOMING, submission.pages_key)).replace(/^\uFEFF/, "").trimStart();
-        if (!text.startsWith("{")) return { ok: false, error: "The WST file isn't a JSON export from the WST Teletext Editor" };
+        if (!text.startsWith("{")) return { ok: false, error: "The WST file isn't a JSON export from the WST Editor" };
     }
 
     // No ZIP yet (T34 only)
@@ -664,22 +629,19 @@ async function checkFiles(env, submission, dataset, { requireZip = true } = {}) 
 
 /* RENAMING */
 
-/*
-* & POST /api/admin/sample-submissions/<id>/rename-nat-id   {"natId": "NAT_1234567"} or {} for a random free ID
-* Only for samples published through the submission form. The work happens in the cron runs (see renameStep),
-* because a big gallery has too many images to move in one request
-*/
+// & Renaming a submission
 async function startRename(request, env, tables, submission) {
     if (submission.status !== "published" || !submission.nat_id) {
-        return jsonResponse({ error: `Only published samples can be renamed (this one is ${submission.status})` }, 409);
+        return jsonResponse({ error: `Only published submissions can be renamed (this one is ${submission.status})` }, 409);
     }
 
     const body = await request.json().catch(() => ({}));
     const requested = typeof body.natId === "string" ? body.natId.trim().toUpperCase() : "";
 
     if (requested && !NAT_ID_PATTERN.test(requested)) {
-        return jsonResponse({ error: "The new NAT ID must be NAT_ followed by 7 digits (not starting with 0)" }, 400);
+        return jsonResponse({ error: "The new NAT ID must be \"NAT_\", followed by 7 digits (not starting with 0)" }, 400);
     }
+
     if (requested && !(await isNatIdFree(env, tables, requested))) {
         return jsonResponse({ error: `${requested} is already in use` }, 409);
     }
@@ -693,20 +655,12 @@ async function startRename(request, env, tables, submission) {
         WHERE id = ? AND status = 'published'
     `).bind(natId, submission.id).run();
 
-    if (!claim.meta.changes) return jsonResponse({ error: "This sample is already being renamed" }, 409);
-
+    if (!claim.meta.changes) return jsonResponse({ error: "This submission is already being renamed" }, 409);
     return jsonResponse({ status: "renaming", from: submission.nat_id, to: natId });
 }
 
-/*
-* & One run's worth of a rename. Each step can be repeated safely if a run stops partway:
-*   1. Gallery images: "gallery-images/<old>/..." -> "gallery-images/<new>/..." (one batch per run, like publishing)
-*   2. The ZIP in "ZIPS" and the .json/.t33 in "TELETEXT"
-*   3. The dataset row: IA_ID, NABTS_Stream, Download_Link, Thumbnail, Teletext_Sample
-*   4. The gallery manifest: a new one under the new ID, and the old one removed
-*   5. The submission: nat_id = new ID, back to "published"
-* Returns true when the rename is finished
-*/
+// & One run's worth of a rename. Each step can be repeated safely if a run stops partway
+// * In order: gallery images, ZIP, dataset metadata, gallery manifest, and the NAT ID
 async function renameStep(env, tables, submission, options) {
     const dataset = getSubmissionDataset(tables, submission.dataset);
     if (!dataset) throw new Error(`Dataset ${submission.dataset} not found`);
@@ -715,7 +669,7 @@ async function renameStep(env, tables, submission, options) {
     const from = submission.rename_from;
     const to = submission.rename_to;
 
-    // 1. Gallery images. Moved images leave the old folder, so the listing always starts from the top
+    // ^ 1. Gallery images. Moved images leave the old folder
     const batchSize = Number(env.IMAGE_BATCH_SIZE) || 15;
     const listing = await env.GALLERY.list({ prefix: `${GALLERY_IMAGE_PREFIX}${from}/`, limit: batchSize });
     for (const object of listing.objects) {
@@ -723,7 +677,7 @@ async function renameStep(env, tables, submission, options) {
     }
     if (listing.objects.length) return false;
 
-    // 2. ZIP and viewer file
+    // ^ 2. ZIP and viewer file
     const zipFolder = config.zipFolder ?? key;
     await moveObject(env.ZIPS,
         [ZIP_ROOT, zipFolder, `${from}.zip`].filter(Boolean).join("/"),
@@ -733,7 +687,7 @@ async function renameStep(env, tables, submission, options) {
     const extension = config.isNabts ? "t33" : "json";
     await moveObject(env.TELETEXT, `${teletextFolder}/${from}.${extension}`, `${teletextFolder}/${to}.${extension}`);
 
-    // 3. The row. Only while it still has the old IA_ID, so a repeated run doesn't change it twice
+    // ^ 3. Database table row, but only while it still has the old "IA_ID" so a repeated run doesn't change it twice
     const linkColumns = ["IA_ID", "NABTS_Stream", "Download_Link", "Thumbnail", "Teletext_Sample"]
         .filter(column => config.columns.includes(column));
     await env.DB.prepare(`
@@ -742,13 +696,13 @@ async function renameStep(env, tables, submission, options) {
         WHERE ${config.idField} = ? AND IA_ID = ?
     `).bind(...linkColumns.flatMap(() => [from, to]), submission.dataset_row_id, from).run();
 
-    // 4. Gallery manifest
+    // ^ 4. Gallery manifest
     if (submission.images_count > 0 && options.generateGalleryManifest) {
         await options.generateGalleryManifest(env, to);
     }
     await env.GALLERY.delete(galleryManifestKey(from));
 
-    // 5. Done
+    // ^ 5. Run completed
     await env.DB.prepare(`
         UPDATE sample_submissions
         SET status = 'published', nat_id = ?, rename_from = NULL, rename_to = NULL, error = NULL, updated_at = datetime('now')
@@ -761,8 +715,8 @@ async function renameStep(env, tables, submission, options) {
     return true;
 }
 
-// & Move an R2 object to a new key in the same bucket, keeping its content type, download name, and compression.
-// A missing source means it was already moved (or never existed), so it's skipped
+// & Move an R2 object to a new key in the same bucket, keeping its content type, download name, and compression
+// A missing source means it was already moved or never existed. If either, it is skipped
 async function moveObject(bucket, fromKey, toKey) {
     const object = await bucket.get(fromKey);
     if (!object) return;
@@ -774,11 +728,7 @@ async function moveObject(bucket, fromKey, toKey) {
 
 /* PUBLISHING (CRON) */
 
-/*
-* & Publish the oldest queued submission. Called by the cron trigger in index.js.
-* One submission per run keeps each run under the Worker's subrequest limit.
-* options.generateGalleryManifest(env, identifier): from index.js
-*/
+// & Publish the oldest queued submission
 export async function processSubmissionQueue(env, tables, options = {}) {
 
     // Put back any submission whose run stopped partway
@@ -788,9 +738,6 @@ export async function processSubmissionQueue(env, tables, options = {}) {
         WHERE status = 'processing' AND updated_at < datetime('now', ?)
     `).bind(`-${STUCK_MINUTES} minutes`).run();
 
-    // Take turns: the one waiting longest goes next. A sample with a big gallery goes to the back after each batch of images,
-    // so it no longer holds up every sample submitted after it
-    // A NAT ID rename in progress gets one step per run, alongside publishing
     const renaming = await env.DB.prepare(`
         SELECT * FROM sample_submissions WHERE status = 'renaming' ORDER BY updated_at LIMIT 1
     `).first();
@@ -800,12 +747,14 @@ export async function processSubmissionQueue(env, tables, options = {}) {
             const finished = await renameStep(env, tables, renaming, options);
             if (!finished) await updateSubmission(env, renaming.id, { error: null });
         } catch (error) {
+
             // Tried again on the next run; the error shows on the submission meanwhile
             console.error(`Renaming ${renaming.id} failed:`, error);
             await updateSubmission(env, renaming.id, { error: `Rename: ${String(error.message || error)}`.slice(0, 2000) });
         }
     }
 
+    // The submission waiting the longest goes next
     const next = await env.DB.prepare(`
         SELECT id FROM sample_submissions
         WHERE status = 'queued'
@@ -815,7 +764,7 @@ export async function processSubmissionQueue(env, tables, options = {}) {
 
     if (!next) return;
 
-    // Claim it, so two overlapping runs never publish the same submission
+    // Claim the submission so two overlapping runs never publish the same submission
     const claim = await env.DB.prepare(`
         UPDATE sample_submissions
         SET status = 'processing', attempts = attempts + 1, updated_at = datetime('now')
@@ -836,7 +785,7 @@ export async function processSubmissionQueue(env, tables, options = {}) {
                 WHERE id = ?
             `).bind(submission.id).run();
 
-            // In a shared channel the announcement card below covers this, so it only goes by email there
+            // In a shared channel the announcement card below covers this. so it only goes by email there
             await notify(env, `Published ${submission.file_base} as ${natId}`,
                 `${submission.file_base} is now on the site as ${natId}.\nSubmission ID: ${submission.id}`,
                 { discord: !sharesOneChannel(env) });
@@ -844,7 +793,7 @@ export async function processSubmissionQueue(env, tables, options = {}) {
             return;
         }
 
-        // More gallery images to copy: back in the queue for the next run, without using up an attempt
+        // More gallery images to copy. These go back in the queue for the next run without using up an attempt
         await env.DB.prepare(`
             UPDATE sample_submissions
             SET status = 'queued', attempts = attempts - 1, error = NULL, updated_at = datetime('now')
@@ -868,10 +817,7 @@ export async function processSubmissionQueue(env, tables, options = {}) {
     }
 }
 
-/*
-* & Publish one submission. Each step records when it's done, so a retry skips finished steps (no duplicate rows).
-* Returns { natId, done }. "done" is false when gallery images are still left to copy.
-*/
+// & Publish one submission. Each step records when it's done so a retry skips finished steps (no duplicate rows).
 async function publish(env, tables, submission, options) {
     const dataset = getSubmissionDataset(tables, submission.dataset);
     if (!dataset) throw new Error(`Dataset ${submission.dataset} no longer accepts submissions`);
@@ -879,15 +825,14 @@ async function publish(env, tables, submission, options) {
     const { key, config } = dataset;
     const metadata = JSON.parse(submission.metadata);
 
-    // 1. NAT ID. Stored as the row's "IA_ID", so no "sample_ids" mapping is needed
+    // ^ NAT ID is stored as the row's "IA_ID"
     let natId = submission.nat_id;
     if (!natId) {
         natId = await createNatId(env, tables);
         await updateSubmission(env, submission.id, { nat_id: natId });
     }
 
-    // 2. ZIP -> "ZIPS" bucket, at the key /api/download/ reads ("<dataset folder>/<NAT ID>.zip").
-    //    Downloads keep the standard file name
+    // ^ Copy the ZIP to R2
     if (!submission.zips_copied) {
         const folder = config.zipFolder ?? key;
         const zipKey = [ZIP_ROOT, folder, `${natId}.zip`].filter(Boolean).join("/");
@@ -899,9 +844,7 @@ async function publish(env, tables, submission, options) {
         await updateSubmission(env, submission.id, { zips_copied: 1 });
     }
 
-    // 3. Stream/pages -> "TELETEXT" bucket, so the viewer can open the sample as soon as it's published
-    //    NABTS: "<r2Folder>/<NAT ID>.t33" (NABTS_Stream = NAT ID)
-    //    WST:   "<r2Folder>/<NAT ID>.json" (the final pages JSON)
+    // ^ Copy T33 or JSON teletext stream to R2
     if (!submission.teletext_copied) {
         const folder = config.r2Folder ?? key;
 
@@ -915,8 +858,7 @@ async function publish(env, tables, submission, options) {
         await updateSubmission(env, submission.id, { teletext_copied: 1 });
     }
 
-    // 4. Gallery images -> "GALLERY" bucket, one batch per run. These come before the row, so the sample stays off the
-    //    site until its whole gallery is in place
+    // ^ Copy PNGs to R2
     if (submission.images_count > 0 && !submission.images_copied) {
         const finished = await copyGalleryImageBatch(env, submission, natId);
         if (!finished) return { natId, done: false };
@@ -924,15 +866,14 @@ async function publish(env, tables, submission, options) {
         await updateSubmission(env, submission.id, { images_copied: 1 });
     }
 
-    // 5. Dataset row (with its thumbnail): the sample appears on the site from here.
-    //    The manifest (6) comes right after, in the same run, because it reads its details from this row
+    // ^ Create database table row
     if (!submission.dataset_row_id) {
         const thumbnail = await getThumbnailUrl(env, submission, natId);
         const rowId = await insertDatasetRow(env, dataset, submission, metadata, natId, thumbnail);
         await updateSubmission(env, submission.id, { dataset_row_id: rowId });
     }
 
-    // 6. Gallery manifest
+    // ^ Generate gallery manifest
     if (submission.images_count > 0 && !submission.gallery_built) {
         if (!options.generateGalleryManifest) {
             throw new Error("generateGalleryManifest wasn't passed to processSubmissionQueue");
@@ -952,7 +893,7 @@ async function insertDatasetRow(env, dataset, submission, metadata, natId, thumb
     const rowId = crypto.randomUUID();
     const siteOrigin = getSiteOrigin(env);
 
-    // Year and Month are strings: D1 sends JS numbers as REAL, which would store "1984.0" in a TEXT column
+    // The "Year" and "Month" are strings. D1 sends JS numbers as "REAL", which would store "1984" as "1984.0" in a "TEXT" column
     const values = {
         ...metadata,
         [config.idField]: rowId,
@@ -962,21 +903,22 @@ async function insertDatasetRow(env, dataset, submission, metadata, natId, thumb
         Recovered_By: submission.contributor_name,
         IA_ID: natId,
 
-        // The site's own download route, which serves the ZIP from "ZIPS".
-        // "Download_Link" must be filled in, because "sampleCondition" uses it to count the sample as available
+        // The site's download route,
         Download_Link: `${siteOrigin}/api/download/${key}/${natId}`,
+
         Date_Added: easternTimestamp(),
         ...(thumbnail ? { Thumbnail: thumbnail } : {}),
         ...(config.isNabts ? { NABTS_Stream: natId } : {}),
-
-        // WST: the link to the sample in the site's teletext viewer. The site lists the sample only when this is filled in
         ...(teletextViewerLink(env, key, config, submission, natId)),
 
-        // Columns you set when approving (e.g. "Cleaned", or a different "Thumbnail")
+        // Columns set when manually approving (e.g. "Cleaned" or a different "Thumbnail")
         ...JSON.parse(submission.row_overrides || "{}")
     };
 
-    // Empty fields in NOT NULL columns (e.g. "Notes" in some tables): left out if the column has a default, otherwise saved as ""
+    // Tables with a "Cleaned" column always get "Yes" or "No"
+    if (config.columns.includes("Cleaned") && values.Cleaned !== "Yes") values.Cleaned = "No";
+
+    // Empty fields in "NOT NULL" columns. This is left out if the column has a default, otherwise saved as ""
     const tableInfo = await env.DB.prepare(`PRAGMA table_info(${config.table})`).all();
     for (const column of tableInfo.results ?? []) {
         if (!column.notnull || (values[column.name] !== null && values[column.name] !== undefined)) continue;
@@ -996,14 +938,13 @@ async function insertDatasetRow(env, dataset, submission, metadata, natId, thumb
     return rowId;
 }
 
-// ^ The site's two teletext viewers, by format ("{dataset}" and "{id}" are filled in)
+// ^ The site's two teletext viewers
 const VIEWER_PATHS = {
     WST: "/html/wst-viewer?service={dataset}&sample={id}",
     NABTS: "/html/nabts-viewer?service={dataset}&sample={id}"
 };
 
-// & { Teletext_Sample: "<viewer link>" } for the sample's table row, or {} when the table has no such column, or a WST
-// & sample has no JSON. WST samples link to the WST viewer, NABTS samples (NBC Teletext, ExtraVision) to the NABTS viewer
+// & Create link to both teletext viewers depending on the standard (NABTS or WST)
 function teletextViewerLink(env, key, config, submission, natId) {
     if (!config.columns.includes("Teletext_Sample")) return {};
     if (!config.isNabts && !submission.pages_key) return {};
@@ -1016,8 +957,7 @@ function teletextViewerLink(env, key, config, submission, natId) {
     };
 }
 
-// & Full URL of the sample's thumbnail image (see THUMBNAIL_PATTERNS), or null if it has no gallery images.
-// The image is copied to "GALLERY" in step 4, before the row is added, so the link works as soon as the sample shows
+// & Full URL of the sample's thumbnail image or null if it has no gallery images
 async function getThumbnailUrl(env, submission, natId) {
     if (!submission.images_count) return null;
 
@@ -1033,14 +973,12 @@ async function getThumbnailUrl(env, submission, natId) {
 
     const chosen = chooseThumbnail(paths);
     if (!chosen) return null;
-
-    // Same path the gallery uses: /files/gallery-images/<NAT ID>/<ZIP name>/<path inside the ZIP>, each part URL-encoded
     const siteOrigin = getSiteOrigin(env);
     const parts = [GALLERY_IMAGE_PREFIX.replace(/\/$/, ""), natId, galleryFolderName(submission), ...chosen.split("/")];
     return `${siteOrigin}/files/${parts.map(part => encodeURIComponent(part)).join("/")}`;
 }
 
-// & Pick the thumbnail from a list of image paths. Images are sorted in page/record order ("Page-100-2" before "Page-100-10")
+// & Pick the thumbnail from a list of image paths. Images are sorted in page/record order
 export function chooseThumbnail(paths) {
     const fileName = path => path.split("/").pop();
     const sorted = [...paths].sort((a, b) =>
@@ -1054,15 +992,12 @@ export function chooseThumbnail(paths) {
     return sorted[0] ?? null;
 }
 
-// & Gallery subfolder for a sample: its ZIP name without ".zip" (e.g. "1984-03-05_WLWT_NBC_NBC-Teletext")
+// & Gallery subfolder for a sample, which is its ZIP name without the ".zip" file extension (e.g. "1985-01-01_WCBS_CBS_ExtraVision")
 function galleryFolderName(submission) {
     return submission.zip_name.replace(/\.zip$/i, "");
 }
 
-/*
-* & Copy the next batch of gallery images to "gallery-images/<NAT ID>/<ZIP name>/<path inside the ZIP>".
-* Returns true once every image has been copied.
-*/
+// & Copy the next batch of gallery images
 async function copyGalleryImageBatch(env, submission, natId) {
     const batchSize = Number(env.IMAGE_BATCH_SIZE) || 15;
     const prefix = `submissions/${submission.id}/images/`;
@@ -1083,14 +1018,14 @@ async function copyGalleryImageBatch(env, submission, natId) {
             `${GALLERY_IMAGE_PREFIX}${natId}/${zipFolder}/${relativePath}`, { contentType });
     }
 
-    // Progress is saved once per batch. If a run is cut off, that batch is simply copied again
+    // Progress is saved once per batch. If a run is cut off, that batch is copied again
     const lastObject = listing.objects.at(-1);
     if (lastObject) await updateSubmission(env, submission.id, { images_cursor: lastObject.key });
 
     return !listing.truncated;
 }
 
-// & Create a NAT ID ("NAT_" + 7 random digits, never starting with 0) that isn't used anywhere (see isNatIdFree)
+// & Assign a NAT ID. It must not start with 0 and must not be a duplicate of an existing ID
 async function createNatId(env, tables) {
     for (let attempt = 0; attempt < 10; attempt++) {
         const number = crypto.getRandomValues(new Uint32Array(1))[0] % 9000000 + 1000000;
@@ -1101,7 +1036,7 @@ async function createNatId(env, tables) {
     throw new Error("Could not find a free NAT ID");
 }
 
-// & Whether a NAT ID is unused: not in sample_ids, any dataset's IA_ID, this queue (including a rename in progress), or on IA
+// & Check for a free ID
 async function isNatIdFree(env, tables, natId) {
     const tablesWithIaId = Object.values(tables)
         .filter(config => config.columns.includes("IA_ID"))
@@ -1118,7 +1053,7 @@ async function isNatIdFree(env, tables, natId) {
     const results = await env.DB.batch(checks);
     if (results.some(result => result.results?.length)) return false;
 
-    // Then IA, so the ID is still free if the sample is uploaded there later ("{}" means the identifier was never used)
+    // After that, check IA so the ID is still free if the sample is uploaded there later ("{}" means the identifier was never used)
     const response = await fetch(`https://archive.org/metadata/${natId}`);
     const data = await response.json().catch(() => null);
     return response.ok && data !== null && Object.keys(data).length === 0;
@@ -1132,7 +1067,7 @@ async function handleAdminRoutes(request, env, tables, url, options) {
     const path = url.pathname;
     const method = request.method;
 
-    // GET /api/admin/sample-submissions?status=held
+    // Held submissions: GET /api/admin/sample-submissions?status=held
     if (path === "/api/admin/sample-submissions" && method === "GET") {
         return await listSubmissions(env, url.searchParams.get("status"));
     }
@@ -1160,7 +1095,7 @@ async function handleAdminRoutes(request, env, tables, url, options) {
     return jsonResponse({ error: "Not found" }, 404);
 }
 
-// & List the 200 newest submissions, optionally only one status
+// & List the 200 newest submissions (optionally only one status)
 async function listSubmissions(env, status) {
     const statement = status
         ? env.DB.prepare(`SELECT * FROM sample_submissions WHERE status = ? ORDER BY created_at DESC LIMIT 200`).bind(status)
@@ -1170,7 +1105,7 @@ async function listSubmissions(env, status) {
     return jsonResponse(results.map(toAdminView));
 }
 
-// & Download a submission's raw file, ZIP, or WST JSON
+// & Download a submission's raw file, ZIP, or JSON (WST only)
 async function downloadFile(env, submission, slot) {
     const object = await env.INCOMING.get(submission[`${slot}_key`] || "");
     if (!object) return jsonResponse({ error: "File not found" }, 404);
@@ -1180,7 +1115,7 @@ async function downloadFile(env, submission, slot) {
         "Content-Disposition": `attachment; filename="${submission[`${slot}_name`]}"`
     };
 
-    // A compressed WST JSON is sent as it's stored; browsers save it uncompressed (with curl, add --compressed)
+    // A compressed WST JSON is sent as it's stored
     if (object.httpMetadata?.contentEncoding === "gzip") {
         return new Response(object.body, { headers: { ...headers, "Content-Encoding": "gzip" }, encodeBody: "manual" });
     }
@@ -1200,7 +1135,7 @@ async function replaceFile(request, env, tables, submission, slot) {
     return await afterFileReplaced(env, tables, submission, slot, response);
 }
 
-// & Replace a file sent in parts (over 95 MB). Same steps as the uploader's /parts routes
+// & Replace a file sent in parts (over 95 MB). Same steps as the uploader's "/parts" routes
 async function replaceFileInParts(request, env, tables, url, submission, slot, action) {
     if (!canEdit(submission)) {
         return jsonResponse({ error: `Can't replace files while ${submission.status}` }, 409);
@@ -1212,22 +1147,21 @@ async function replaceFileInParts(request, env, tables, url, submission, slot, a
     return await afterFileReplaced(env, tables, submission, slot, response);
 }
 
-// & After a file is replaced: check the files again, and copy the new one when the submission publishes
+// & After a file is replaced, check the files again and copy the new one when the submission publishes
 async function afterFileReplaced(env, tables, submission, slot, response) {
-    // A JSON uploaded during review is the final pages JSON. It replaces a contributor's session JSON, which isn't kept
+
+    // A JSON uploaded during review is the "Final" JSON. This replaces a contributor's "Session" JSON, which isn't kept
     if (slot === "pages" && submission.session_json) await updateSubmission(env, submission.id, { session_json: 0 });
 
     const updated = await getSubmission(env, submission.id);
     if (updated.zip_key) {
         const check = await checkFiles(env, updated, getSubmissionDataset(tables, updated.dataset));
         if (!check.ok) return jsonResponse({ error: check.error }, 400);
-
         await updateSubmission(env, submission.id, { zip_entries: JSON.stringify(check.entries) });
     }
 
     const stepToRedo = { raw: "teletext_copied", zip: "zips_copied", pages: "teletext_copied" }[slot];
     await updateSubmission(env, submission.id, { [stepToRedo]: 0 });
-
 
     return response;
 }
@@ -1248,7 +1182,7 @@ async function replaceImage(request, env, submission, options) {
     return response;
 }
 
-// & Approve a held (or failed) submission, optionally setting extra columns such as "Cleaned"
+// & Approve a held or failed submission while allowing to optionally setting extra columns, such as "Cleaned" for WST services
 async function approveSubmission(request, env, tables, submission) {
     if (!["held", "failed"].includes(submission.status)) {
         return jsonResponse({ error: `Can't approve while ${submission.status}` }, 409);
@@ -1258,17 +1192,15 @@ async function approveSubmission(request, env, tables, submission) {
     const dataset = getSubmissionDataset(tables, submission.dataset);
     const { config } = dataset;
 
-    // A T34-only sample needs the final pages JSON you made from it (the viewer reads it)
     if (submission.t34_only && !submission.pages_key) {
-        return jsonResponse({ error: "Upload the final pages JSON first (PUT /files/pages)" }, 400);
+        return jsonResponse({ error: "Upload the final JSON first (PUT /files/pages)" }, 400);
     }
 
-    // A session JSON can't be published: the viewer only opens the final pages JSON
     if (submission.session_json) {
-        return jsonResponse({ error: "This is still the contributor's session JSON. Upload the final pages JSON first (PUT /files/pages)" }, 400);
+        return jsonResponse({ error: "This is still the contributor's session JSON. Upload the final JSON first (PUT /files/pages)" }, 400);
     }
 
-    // Every sample needs its ZIP before it can publish (T34-only samples come without one)
+    // Every sample needs its ZIP before it can publish (submissions that are only T34 do not have a ZIP)
     const check = await checkFiles(env, submission, dataset);
     if (!check.ok) return jsonResponse({ error: check.error }, 400);
     await updateSubmission(env, submission.id, { zip_entries: JSON.stringify(check.entries) });
@@ -1309,10 +1241,8 @@ async function rejectSubmission(request, env, submission) {
     }
 
     const body = await request.json().catch(() => ({}));
-
     await deleteFolder(env.INCOMING, `submissions/${submission.id}/`);
     await updateSubmission(env, submission.id, { status: "rejected", admin_note: cleanString(body.note, 2000) });
-
     return jsonResponse({ status: "rejected" });
 }
 
@@ -1321,7 +1251,7 @@ function canEdit(submission) {
     return ["held", "failed", "uploading"].includes(submission.status);
 }
 
-// & Submission as the admin routes return it: JSON columns parsed, upload token hash left out
+// & Submission as the admin routes return it. JSON columns are parsed and the upload token hash is left out
 function toAdminView(submission) {
     const { upload_token_hash, ...view } = submission;
 
@@ -1333,7 +1263,7 @@ function toAdminView(submission) {
     };
 }
 
-// & Check the admin key (the same ADMIN_KEY your gallery routes use) from "?key=" or "Authorization: Bearer"
+// & Check the admin key
 async function hasAdminKey(request, env, url) {
     if (!env.ADMIN_KEY) return false;
 
@@ -1342,7 +1272,7 @@ async function hasAdminKey(request, env, url) {
         ? authorization.slice("Bearer ".length)
         : (url.searchParams.get("key") || "");
 
-    // Compare hashes in constant time, so the response time doesn't reveal how much of the key was right
+    // Compare hashes in constant time
     const [givenHash, realHash] = await Promise.all([sha256Bytes(givenKey), sha256Bytes(env.ADMIN_KEY)]);
     return crypto.subtle.timingSafeEqual(givenHash, realHash);
 }
@@ -1350,15 +1280,12 @@ async function hasAdminKey(request, env, url) {
 
 /* DATABASE AND R2 HELPERS */
 
-// & Get one submission by ID, or null
+// & Get one submission by ID or null
 async function getSubmission(env, id) {
     return await env.DB.prepare(`SELECT * FROM sample_submissions WHERE id = ?`).bind(id).first();
 }
 
-/*
-* & Update columns on a submission and set "updated_at"
-* ! Column names come from this file only, never from a request
-*/
+// & Update columns on a submission and set "updated_at"
 async function updateSubmission(env, id, fields) {
     const columns = Object.keys(fields);
     const assignments = columns.map(column => `${column} = ?`).join(", ");
@@ -1390,7 +1317,7 @@ async function copyObject(fromBucket, fromKey, toBucket, toKey, httpMetadata) {
     const object = await fromBucket.get(fromKey);
     if (!object) throw new Error(`Missing R2 object ${fromKey}`);
 
-    // A gzip-compressed WST JSON stays compressed (and marked that way) in its new bucket
+    // A gzip-compressed WST JSON stays compressed in its new bucket
     const contentEncoding = object.httpMetadata?.contentEncoding;
     await toBucket.put(toKey, object.body, { httpMetadata: { ...httpMetadata, ...(contentEncoding ? { contentEncoding } : {}) } });
 }
@@ -1408,8 +1335,7 @@ async function deleteFolder(bucket, prefix) {
 }
 
 
-// & The first characters of a JSON file in R2, decompressing it if it was stored gzip-compressed.
-// Only the start is read: a WST JSON (especially a session) can be hundreds of MB
+// & The first characters of a JSON file in R2, decompressing it if it was stored gzip-compressed
 async function readJsonStart(bucket, key) {
     const head = await bucket.head(key);
     if (!head) return "";
@@ -1423,7 +1349,7 @@ async function readJsonStart(bucket, key) {
     const bytes = new Uint8Array(await start.arrayBuffer());
     if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return "";
 
-    // Decompress just the first chunk. The rest of the file isn't here, so the stream would end with an error; that's expected
+    // Decompress just the first chunk only since the rest of the file isn't here
     const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
     try {
         const { value } = await reader.read();
@@ -1438,10 +1364,10 @@ async function readJsonStart(bucket, key) {
 
 /* ZIP READER */
 
-// & List the file names in a ZIP stored in R2. Only the end of the file (the ZIP's directory) is downloaded
+// & List the file names in a ZIP stored in R2. Only the end of the file, the ZIP's directory, is downloaded
 export async function listZipEntries(bucket, key, size) {
 
-    // The directory's locator is in the last 22 bytes, after a comment of up to 65,535 bytes
+    // The directory's locator is in the last 22 bytes after a comment of up to 65,535 bytes
     const tailLength = Math.min(size, 65557);
     const tailObject = await bucket.get(key, { range: { suffix: tailLength } });
     const tail = new Uint8Array(await tailObject.arrayBuffer());
@@ -1456,7 +1382,7 @@ export async function listZipEntries(bucket, key, size) {
 export async function parseZipDirectory(tail, size, readRange) {
     const view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
 
-    // Find the "end of central directory" record, searching backward
+    // Find the "end of central directory" (EOCD) record, searching backward
     let endRecord = -1;
     for (let i = tail.length - 22; i >= 0; i--) {
         if (view.getUint32(i, true) === 0x06054b50) {
@@ -1474,7 +1400,7 @@ export async function parseZipDirectory(tail, size, readRange) {
     if (directoryOffset + directorySize > size) throw new Error("corrupt central directory");
     if (directorySize > 4 * 1024 * 1024) throw new Error("central directory too large");
 
-    // Use the tail if the directory is already in it; otherwise download just the directory
+    // Use the tail if the directory is already in it; otherwise, download just the directory
     const tailStart = size - tail.length;
     const directory = directoryOffset >= tailStart
         ? tail.subarray(directoryOffset - tailStart, directoryOffset - tailStart + directorySize)
@@ -1507,23 +1433,31 @@ export async function parseZipDirectory(tail, size, readRange) {
 
 /* VALIDATION */
 
-// & Check the form fields against FORM_FIELDS
+// & Check the form fields against "FORM_FIELDS"
 function validateFields(config, input) {
     const values = {};
     const errors = [];
 
     for (const [name, rule] of Object.entries(FORM_FIELDS)) {
 
-        // Skip fields this table doesn't have, unless they're needed for the file name
+        // Skip fields this table doesn't have unless they're needed for the file name
         if (!rule.forName && !config.columns.includes(name)) continue;
 
         const label = name.replace(/_/g, " ");
+
+        // Too many characters is an error rather than cut short
+        if (rule.max && cleanString(input[name], 100000)?.length > rule.max) {
+            errors.push(`${label} can be up to ${rule.max} characters${name === "Affiliate" ? " (call letters only, e.g. WCBS)" : ""}`);
+            continue;
+        }
+
         const value = cleanString(input[name], rule.max || 500);
 
         if (!value) {
             if (rule.required) errors.push(`${label} is required`);
             continue;
         }
+
         if (rule.pattern && !rule.pattern.test(value)) {
             errors.push(`${label} has an invalid format`);
             continue;
@@ -1532,7 +1466,7 @@ function validateFields(config, input) {
         values[name] = value;
     }
 
-    // Several programs are kept as "Title A | Title B" (the form joins them; this tidies the spacing and drops empty ones)
+    // Several programs are kept as "Title A | Title B". The form joins them
     if (values.Program_Title) {
         values.Program_Title = values.Program_Title.split("|").map(title => title.trim()).filter(Boolean).join(" | ") || null;
         if (!values.Program_Title) delete values.Program_Title;
@@ -1543,7 +1477,7 @@ function validateFields(config, input) {
     }
 
     const needsAffiliate = values.Network && AFFILIATE_NETWORKS.includes(values.Network.toUpperCase());
-    if (needsAffiliate && !values.Affiliate) {
+    if (needsAffiliate && !values.Affiliate && !errors.some(error => error.startsWith("Affiliate"))) {
         errors.push(`Affiliate is required for ${values.Network} samples`);
     }
 
@@ -1578,14 +1512,12 @@ async function verifyTurnstile(env, token, ip) {
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
     const result = await response.json().catch(() => ({}));
 
-    // Shows up in "npx wrangler tail": e.g. invalid-input-secret (wrong or test secret), invalid-input-response
-    // (site key and secret don't match, or a bad token), timeout-or-duplicate (token expired or already used)
     if (result.success !== true) console.warn("Turnstile failed:", JSON.stringify(result["error-codes"] ?? result));
     return result.success === true;
 }
 
 
-// & Check a batch token from /api/submissions/session. Returns its batch ID, or null if it's invalid or expired
+// & Check a batch token. Returns its batch ID or null if it's invalid or expired
 async function readBatchToken(env, token) {
     const parts = String(token ?? "").split(".");
     if (parts.length !== 3) return null;
@@ -1599,7 +1531,7 @@ async function readBatchToken(env, token) {
 }
 
 // & HMAC-SHA256 signature (hex) used for batch tokens.
-// Signed with SUBMISSION_SIGNING_KEY, or the Turnstile secret if that isn't set
+// * Signed with "SUBMISSION_SIGNING_KEY" or the Turnstile secret if that isn't set
 async function hmacHex(env, text) {
     const secret = env.SUBMISSION_SIGNING_KEY ?? env.TURNSTILE_SECRET_KEY ?? env.TURNSTILE_SECRET;
     if (!secret) throw new Error("No signing key: set SUBMISSION_SIGNING_KEY or TURNSTILE_SECRET_KEY");
@@ -1614,12 +1546,7 @@ async function hmacHex(env, text) {
 
 /* SMALL HELPERS */
 
-/*
-* & Let Joshua know something happened. Sends an email and/or a Discord message, whichever is set up:
-*   Email:   the "EMAIL" send_email binding + NOTIFY_EMAIL_TO and NOTIFY_EMAIL_FROM in wrangler.jsonc
-*   Discord: the DISCORD_WEBHOOK_URL secret
-* A failed notification never stops a submission
-*/
+// & Notification helper
 async function notify(env, subject, body = subject, { discord = true } = {}) {
     if (env.EMAIL && env.NOTIFY_EMAIL_TO) {
         try {
@@ -1651,13 +1578,13 @@ async function notify(env, subject, body = subject, { discord = true } = {}) {
     }
 }
 
-// & "1983-01-15" -> "Jan 15, 1983"
+// & Convert numeric date ("1983-01-15") to short date (Jan 15, 1983)
 function formatShortDate(date) {
     const [year, month, day] = date.split("-");
     return `${MONTH_NAMES[Number(month) - 1].slice(0, 3)} ${day.padStart(2, "0")}, ${year}`;
 }
 
-// & The public summary in the "Now Available" announcement (no email, notes, or submission ID)
+// & The public summary in the "Now Available" announcement
 function publicSummaryLines(serviceName, submission, metadata, natId) {
     return [
         `Service: ${serviceName}`,
@@ -1670,11 +1597,7 @@ function publicSummaryLines(serviceName, submission, metadata, natId) {
     ].filter(line => line !== null);
 }
 
-/*
-* & Public announcement in the site's Discord updates channel when a sample goes live (DISCORD_PUBLIC_WEBHOOK_URL).
-* Only public details: service, station, date, program, tape, the "Recovered By" credit, and the thumbnail.
-* Never the contributor's email, notes, or review links (those only go to the private notify() channel)
-*/
+// & Public announcement in the site's Discord updates channel when a sample goes live
 async function announcePublished(env, tables, submission, natId) {
     if (!env.DISCORD_PUBLIC_WEBHOOK_URL) return;
 
@@ -1683,7 +1606,7 @@ async function announcePublished(env, tables, submission, natId) {
         const metadata = JSON.parse(submission.metadata);
         const serviceName = getServiceName(metadata, dataset.config);
 
-        // Link to the sample's image gallery (PUBLIC_SAMPLE_URL in wrangler.jsonc). Left out for samples with no gallery images
+        // Link to the sample's image gallery. This is left out for samples with no gallery images
         const link = env.PUBLIC_SAMPLE_URL && submission.images_count > 0
             ? env.PUBLIC_SAMPLE_URL.replaceAll("{dataset}", encodeURIComponent(dataset.key)).replaceAll("{id}", encodeURIComponent(natId))
             : null;
@@ -1693,8 +1616,7 @@ async function announcePublished(env, tables, submission, natId) {
         // "Keyfax (Jan 15, 1983)"
         const heading = `${serviceName} (${formatShortDate(metadata.Date)})`;
 
-        // The details go in the message text; the card only carries the linked title and the thumbnail
-        // The first line is bold (Discord markdown) with a blank line under it. Markdown characters in the name are escaped
+        // The details go in the message text. The card only carries the linked title and the thumbnail
         const boldHeading = `**Now Available: ${heading.replace(/[\\*_~`|]/g, "\\$&")}**`;
         const content = [boldHeading, "", ...publicSummaryLines(serviceName, submission, metadata, natId)].join("\n");
 
@@ -1718,21 +1640,19 @@ async function announcePublished(env, tables, submission, natId) {
     }
 }
 
-// & The site's main address for links (Download_Link, Thumbnail).
-// SITE_ORIGIN can list several origins for auth.js ("https://nateletext.com,https://www.nateletext.com"); the first one is used
+// & The site's main address for links
 function getSiteOrigin(env) {
     const first = String(env.SITE_ORIGIN ?? "").split(",")[0].trim().replace(/\/+$/, "");
     return first || "https://nateletext.com";
 }
 
-// & True when the private and public webhooks post to the same channel (the dev site's test channel), so each event
-// is posted once. Set DISCORD_ONE_CHANNEL = "true" in wrangler.jsonc, or use the same webhook URL for both secrets
+// & True when the private and public webhooks post to the same channel
 function sharesOneChannel(env) {
     if (!env.DISCORD_WEBHOOK_URL) return false;
     return env.DISCORD_ONE_CHANNEL === "true" || env.DISCORD_WEBHOOK_URL === env.DISCORD_PUBLIC_WEBHOOK_URL;
 }
 
-// & "2026-11-19 12:05:00" in Eastern Time, matching "Date_Added"
+// & Creating Eastern timestamp ("2026-12-18 12:00:00")
 function easternTimestamp(date = new Date()) {
     const formatter = new Intl.DateTimeFormat("en-CA", {
         timeZone: "America/New_York",
@@ -1745,7 +1665,7 @@ function easternTimestamp(date = new Date()) {
     return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
-// & Upload size limit per file in MB (MAX_UPLOAD_MB in wrangler.jsonc, default 500). Files over 95 MB are sent in parts
+// & Upload size limit per file in MB. Files over 95 MB are sent in parts
 function getMaxUploadMB(env) {
     return Number(env.MAX_UPLOAD_MB) || 500;
 }
@@ -1763,7 +1683,7 @@ function cleanString(value, maxLength) {
     return cleaned ? cleaned.slice(0, maxLength) : null;
 }
 
-// & Random hex string (used for upload tokens)
+// & Random hex string used for upload tokens
 function randomHex(byteCount) {
     const bytes = crypto.getRandomValues(new Uint8Array(byteCount));
     return [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -1781,7 +1701,7 @@ async function sha256Hex(text) {
     return [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// & Hex string -> bytes
+// & Hex string to bytes
 function hexToBytes(hex) {
     const bytes = new Uint8Array(hex.length / 2);
     for (let i = 0; i < bytes.length; i++) {

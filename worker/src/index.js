@@ -125,6 +125,14 @@ const tables = {
         sampleCondition: `TEXT1 IS NOT NULL AND TRIM(CAST(TEXT1 AS TEXT)) != ''`,
         columns: ["ID", "Year", "Month", "Date", "Program_Title", "Tape_Type", "Tape_Speed", "TEXT1", "TEXT2", "Network", "Service_Name", "Notes", "Recovered_By", "Date_Added"]
     },
+    sssCabletext: {
+        table: "SSS_Cabletext",
+        idField: "ID",
+        type: "teletext",
+        dateField: "Date",
+        sampleCondition: `Download_Link IS NOT NULL AND TRIM(CAST(Download_Link AS TEXT)) != ''`,
+        columns: ["ID", "Year", "Month", "Date", "Program_Title", "Tape_Type", "Tape_Speed", "Download_Link", "Thumbnail", "Network", "Service_Name", "Notes", "Date_Added", "Recovered_By", "IA_ID", "Teletext_Sample", "Cleaned"]
+    },
     sssTeletext: {
         table: "SSS_Teletext",
         idField: "ID",
@@ -701,7 +709,7 @@ async function getRecentViewableSamples(env) {
 }
 
 // ^ Only these tables will have manifests. First regex is used to control acceptable images. Second regex looks for the ZIP file
-const GALLERY_TABLES = ["Acquire", "DaTaVizion", "Edutel", "Electra", "ExtraVision", "Keyfax", "NBC_Teletext", "SSS_Teletext", "Virtext", "Wis_Infotext_Teletext"];
+const GALLERY_TABLES = ["Acquire", "DaTaVizion", "Edutel", "Electra", "ExtraVision", "Keyfax", "NBC_Teletext", "SSS_Cabletext", "SSS_Teletext", "Virtext", "Wis_Infotext_Teletext"];
 
 // ^ Accepted names: Record-3-12-v1 (NABTS), Page-100-2 (WST), and editor exports such as 100_0000, 100_0000_v1m P100-0000, P110-0000-subpage-1 or Page-101-0000-version-1-of-7
 const GALLERY_FILE_PATTERN = /^(?:Record-\d+-\d+(?:-\d+)?-v[A-Za-z0-9]+(?:-\d+)?|Page-\d+-\d+|(?:P|Page-)\d{3}-[0-9A-F]{4}(?:-subpage-\d+)?(?:-version-\d+-of-\d+)?|\d{3}_[0-9A-F]{4}(?:_v\d+[a-z]?)?)\.(?:png|jpg|jpeg|gif)$/i;
@@ -791,7 +799,7 @@ async function buildGalleryImageList(env, identifier) {
             // Check filename against accepted pattern
             if (!GALLERY_FILE_PATTERN.test(baseName)) continue;
 
-            images.push({ filename: baseName, url: galleryImageUrl(object.key) });
+            images.push({ filename: baseName, url: `${galleryImageUrl(object.key)}?v=${object.etag.slice(0, 8)}` });
         }
 
         cursor = listing.truncated ? listing.cursor : undefined;
