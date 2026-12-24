@@ -124,6 +124,18 @@
 /* * QUERY FOR LARGE AND EXTRA LARGE DEVICES * */
 
 @media (min-width: 1536px) {
+    h2.history-page-text {
+        font-size: 6rem;
+    }
+
+    h3.history-page-text {
+        font-size: 4rem;
+    }
+
+    h4.history-page-text {
+        font-size: 3rem;
+    }
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -188,7 +200,19 @@
     }
 }
 
-@media (min-width: 1280px) and (max-width: 1525px) {
+@media (min-width: 1280px) and (max-width: 1535px) {
+    h2.history-page-text {
+        font-size: 6rem !important;
+    }
+
+    h3.history-page-text {
+        font-size: 4rem;
+    }
+
+    h4.history-page-text {
+        font-size: 3rem;
+    }
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -252,6 +276,18 @@
 }
 
 @media (min-width: 1024px) and (max-width: 1279px) {
+    h2.history-page-text {
+        font-size: 4rem !important;
+    }
+
+    h3.history-page-text {
+        font-size: 3rem;
+    }
+
+    h4.history-page-text {
+        font-size: 2rem;
+    }
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -318,6 +354,18 @@
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
+    h2.history-page-text {
+        font-size: 3rem !important;
+    }
+
+    h3.history-page-text {
+        font-size: 2.5rem;
+    }
+
+    h4.history-page-text {
+        font-size: 2rem;
+    }
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 341px !important;
@@ -389,15 +437,18 @@
 }
 
 @media (max-width: 767px) {
-    #pico-image {
-        display: block;
-        margin: 0 auto 1rem;
-        max-width: 100%;
-        text-align: center;
+    h2.history-page-text {
+        font-size: 2.5rem !important;
     }
-}
 
-@media (max-width: 767px) {
+    h3.history-page-text {
+        font-size: 2rem;
+    }
+
+    h4.history-page-text {
+        font-size: 1.5rem;
+    }
+
     #pico-image {
         display: block;
         margin: 0 auto 1rem;

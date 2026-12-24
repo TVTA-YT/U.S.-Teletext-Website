@@ -35,9 +35,9 @@ select {
 }
 
 h1:not(#site-intro),
-h2,
-h3,
-h4,
+h2:not(.history-page-text),
+h3:not(.history-page-text),
+h4:not(.history-page-text),
 h5,
 h6,
 th,

@@ -220,6 +220,11 @@
                     "binding": "ZIPS",
                     "bucket_name": "nateletext-zips",
                     "remote": true
+                },
+                {
+                    "bucket_name": "nateletext-incoming-submissions-staging",
+                    "binding": "INCOMING",
+                    "remote": true
                 }
 			],
 			"kv_namespaces": [
@@ -230,7 +235,10 @@
 			],
 			"vars": {
 				"SITE_ORIGIN": "https://nateletext-bs6.us-teletext-archive.workers.dev",
-				"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>"
+				"EMAIL_FROM": "North American Teletext Archive <login@nateletext.com>",
+                "MAX_UPLOAD_MB": "95",
+                "IMAGE_BATCH_SIZE": "15",
+                "PUBLIC_SAMPLE_URL": "https://nateletext-bs6.us-teletext-archive.workers.dev/html/teletext-sample-image-gallery?stream={id}",
 			}
         }
 	}

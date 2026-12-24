@@ -44,6 +44,15 @@
 }
 
 @font-face {
+    font-family: 'Keyfax Headings';
+    src:
+    url(../fonts/Keyfax-Headings.ttf) format("truetype"),
+    url(../fonts/Keyfax-Headings.woff) format("woff"),
+    url(../fonts/Keyfax-Headings.woff2) format("woff2");
+    font-weight: normal;
+}
+
+@font-face {
     font-family: 'LED Counter 7';
     src:
     url(../fonts/LED-Counter-7.ttf) format("truetype"),
