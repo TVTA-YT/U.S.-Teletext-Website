@@ -5,9 +5,11 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta name="description" content="Submit archived teletext, text, and VBI services for inclusion on the website." />
+        <meta name="description" content="Submit archived teletext, text, and VBI services for inclusion on the website." />
         <!-- Open Graph URLs -->
         <meta property="og:type" content="website" />
         <meta property="og:title" content="North American Teletext Archive - Submissions" />
+        <meta property="og:description" content="Submit archived teletext, text, and VBI services for inclusion on the website." />
         <meta property="og:description" content="Submit archived teletext, text, and VBI services for inclusion on the website." />
         <meta property="og:url" content="https://nateletext.com/html/submissions.html" />
         <meta property="og:image" content="https://nateletext.com/images/og-site-image.png" />
@@ -272,6 +274,7 @@
                                         <option value="NBCTeletext">NBC Teletext (Teletext)</option>
                                         <option value="PENNTEXT">PENNTEXT (Text)</option>
                                         <option value="SilentRadio">Silent Radio (Data via VBI)</option>
+                                        <option value="SSSCabletext">SSS Cabletext (Teletext)</option>
                                         <option value="SSSTeletext">SSS Teletext (Teletext)</option>
                                         <option value="StarSight">StarSight (EPG via VBI)</option>
                                         <option value="Virtext">Virtext (Teletext)</option>
@@ -320,7 +323,8 @@
                             </button>
                             <input type="hidden" name="programTitle" id="programTitle" />
                             <div id="programTitleHelp" class="form-text text-primary">
-                                One program per input field. Press "Enter" or "Add another program" to enter the next program title.
+                                One program per input field. Press "Enter" or "Add another program" to enter the next program title. One
+                                program per input field. Press "Enter" or "Add another program" to enter the next program title.
                             </div>
                         </fieldset>
                         <div class="mb-6">
@@ -413,10 +417,8 @@
                         <div class="d-none" id="teletext-file-submission">
                             <div class="form-field mb-6 d-none" id="noJsonWrap">
                                 <input class="check" type="checkbox" name="noJson" id="noJson" aria-describedby="noJsonHelp" />
-                                <label class="form-check-label" for="noJson">I don't have a "final" JSON (send the T34 instead)</label>
-                                <div id="noJsonHelp" class="form-text">
-                                    The "final" JSON will be made from your T34. The sample is reviewed before it's added.
-                                </div>
+                                <label class="form-check-label" for="noJson">Submit T34 instead (no JSON)</label>
+                                <div id="noJsonHelp" class="form-text">The "final" JSON will be made from the provided T34.</div>
                             </div>
                             <div class="mb-6">
                                 <label for="rawFile" class="form-label">Raw teletext stream (T33/T34)</label>
@@ -435,7 +437,7 @@
                                 <input class="check" type="checkbox" name="noJson" id="noJson" aria-describedby="noJsonHelp" />
                                 <label for="noJson">I don't have a JSON (send the T34 instead)</label>
                                 <div id="noJsonHelp" class="form-text">
-                                    The "final" JSON used with the WST viewer will be made from the provided T34.
+                                    The "final" JSON exported from the WST viewer will be made from the provided T34.
                                 </div>
                             </div>
                             <div class="mb-6 d-none" id="jsonTypeWrap">
@@ -451,19 +453,17 @@
                                     </li>
                                     <li class="text-info">
                                         <strong>"Session" JSON:</strong> the editor's working file, saved so the pages can be reopened and
+                                    </li>
+
+                                    <li class="text-info">
+                                        <strong>"Session" JSON:</strong> the editor's working file, saved so the pages can be reopened and
                                         cleaned up later. The viewer can't open it; the final pages are exported from it during a review
                                         before the sample is added. This file isn't published.
                                     </li>
                                 </ul>
                             </div>
-                            <div class="form-check mb-3 d-none" id="cleanedWrap">
-                                <input
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    name="cleaned"
-                                    id="cleaned"
-                                    aria-describedby="cleanedHelp"
-                                />
+                            <div class="form-check mb-6 d-none" id="cleanedWrap">
+                                <input class="check" type="checkbox" name="cleaned" id="cleaned" aria-describedby="cleanedHelp" />
                                 <label class="form-check-label" for="cleaned">Cleaned</label>
                                 <div id="cleanedHelp" class="form-text">
                                     Check this option if the WST sample was cleaned using the site's editor.
