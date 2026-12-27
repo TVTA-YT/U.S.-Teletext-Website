@@ -8,7 +8,7 @@
 node_modules
 retired
 news-import
-other/TODO
+other/
 .DS_Store
 test.html
 silent-radio.html
