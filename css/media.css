@@ -89,6 +89,26 @@
 
 
 @media (max-width: 767px) {
+    h2.history-page-text {
+        font-size: 2.5rem !important;
+    }
+
+    h3.history-page-text {
+        font-size: 2rem;
+    }
+
+    h4.history-page-text {
+        font-size: 1.5rem;
+    }
+
+    .history-image-float-right,
+    .history-image-float-left {
+        display: block;
+        margin: 0 auto 1rem;
+        max-width: 100%;
+        text-align: center;
+    }
+
     .service-xsmall-bottom-padding {
         padding-top: 150px !important;
     }
@@ -346,6 +366,37 @@
 
 /* * QUERY FOR MEDIUM DEVICES * */
 @media (min-width: 768px) {
+    .first-decoded-image {
+        float: right;
+    }
+
+    .history-image-float-right {
+        float: right;
+        max-width: 40%;
+        margin: 0 0 1rem 1rem;
+    }
+
+    .history-image-float-left {
+        float: left;
+        max-width: 40%;
+        margin: 0 1rem 1rem 0;
+    }
+
+    .gemstar-date,
+    .starsight-date {
+        font-size: 1.5em;
+    }
+
+    #pico-image {
+        float: right;
+        max-width: 40%;
+        margin: 0 0 1rem 1rem;
+    }
+
+    #vertical-divider-element {
+        border-left: 2px solid #00f;
+    }
+
     #pico-image {
         float: right;
         max-width: 40%;
@@ -416,7 +467,7 @@
 
     .starsight-title,
     .gemstar-title {
-        font-size: 2.5em;
+        font-size: 2.0em;
     }
 
     .site-introduction {
@@ -449,11 +500,19 @@
         font-size: 1.5rem;
     }
 
+    #color-key {
+        border-top: 2px solid #00f;
+    }
+
     #pico-image {
         display: block;
         margin: 0 auto 1rem;
         max-width: 100%;
         text-align: center;
+    }
+
+    #row-color-key-heading {
+        margin-top: 10px;
     }
 }
 
@@ -485,6 +544,7 @@
 }
 
 @media (min-width: 500px) and (max-width: 767px) {
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 366px !important;
@@ -528,8 +588,10 @@
     }
 
     .starsight-title,
-    .gemstar-title {
-        font-size: 2em;
+    .gemstar-title,
+    .starsight-date,
+    .gemstar-date {
+        font-size: 1.5em;
     }
 
     .desktop-link {
@@ -559,6 +621,7 @@
 }
 
 @media (min-width: 400px) and (max-width: 499px) {
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 390px !important;
@@ -610,8 +673,10 @@
     }
 
     .starsight-title,
-    .gemstar-title {
-        font-size: 1.5em;
+    .gemstar-title,
+    .starsight-date,
+    .gemstar-date {
+        font-size: 1.2em;
     }
 
     .desktop-link {
@@ -638,6 +703,7 @@
 }
 
 @media (max-width: 399px) {
+
     #recent-additions-table,
     #recent-viewable-samples-table {
         max-height: 390px !important;
@@ -658,7 +724,7 @@
     }
 
     #footer-site-links {
-        font-size: 0.8em;
+        font-size: 1em;
     }
 
     #encoded-extravision-image {
@@ -686,8 +752,10 @@
     }
 
     .starsight-title,
-    .gemstar-title {
-        font-size: 1em;
+    .gemstar-title,
+    .starsight-date,
+    .gemstar-date {
+        font-size: 0.8em;
     }
 
     .desktop-link {

@@ -229,69 +229,84 @@
                 </h2>
             </div>
             <div class="container">
-                <p class="fs-2" id="result-count"></p>
-                <div class="alert theme-accent flex-column align-items-stretch mb-10" role="alert">
-                    <div>
-                        <i class="bi bi-info-circle-fill"></i> <strong>NOTE</strong>
-                        <span>
-                            : Some teletext pages may have imperfections, either due to corruption present in the source material or
-                            imperfections with the software decoders.
-                        </span>
+                <p class="fs-xl" id="result-count"></p>
+                <div class="mb-8" id="update-alert" role="status"></div>
+                <div class="border border-2 rounded-8 p-6" id="info-and-key" style="border-color: #00f !important">
+                    <div class="row">
+                        <div class="xl:col-6 lg:col-6 md:col-6 sm:col-12">
+                            <section id="general-info">
+                                <i class="bi bi-info-circle-fill"></i> <strong>NOTE</strong>
+                                <span>
+                                    : Some teletext pages may have imperfections, either due to corruption present in the source material or
+                                    imperfections with the software decoders.
+                                </span>
+                                <br />
+                                <br />
+                                <span>
+                                    <span aria-hidden="true">
+                                        The table(s) below are responsive; to view more of the information, simply scroll the table in both
+                                        directions.
+                                    </span>
+                                    <span class="visually-hidden">
+                                        The table or tables below are responsive; to view more of the information, simply scroll the table
+                                        both horizontally and vertically.
+                                    </span>
+                                </span>
+                                <br />
+                                <br />
+                                <p class="fs-5">Downloading/Viewing Data</p>
+                                <p>
+                                    <strong style="color: #1c4ded">Teletext</strong>: Click the ZIP icon (<i class="bi bi-file-zip-fill"></i
+                                    >) in the ZIP column. To view images from each sample, click the sample date in the "Date" column. To
+                                    view the teletext stream, click the teletext icon in the "View Teletext Stream" column.
+                                </p>
+                                <p>
+                                    <strong style="color: #00aaff">Text</strong>: To view a sample, look for the HTML icon (<i
+                                        class="bi bi-filetype-html"
+                                    ></i
+                                    >) in the "HTML," "TEXT1," or "TEXT2" columns.
+                                </p>
+                                <p>
+                                    <strong style="color: #9d00ff">Gemstar/StarSight</strong>: To view EPG data, look for a linked value in
+                                    the "Date Range" column.
+                                </p>
+                            </section>
+                        </div>
+                        <div class="xl:col-6 lg:col-6 md:col-6 sm:col-12" id="vertical-divider-element">
+                            <section id="color-key">
+                                <h2 class="text-center" id="row-color-key-heading">Row Color Key</h2>
+                                <div class="row g-3 mt-4">
+                                    <div class="col-12 text-center">
+                                        <div class="text-white" style="background-color: #00821e; padding: 20px 10px 20px 10px">
+                                            New Addition
+                                        </div>
+                                    </div>
+                                    <div class="col-12 text-center">
+                                        <div class="text-white" style="background-color: #900; padding: 20px 10px 20px 10px">
+                                            No ZIP/HTML*
+                                        </div>
+                                    </div>
+                                    <div class="col-12 text-center">
+                                        <div class="text-white" style="background-color: #830096; padding: 20px 10px 20px 10px">
+                                            Not Cleaned**
+                                        </div>
+                                    </div>
+                                    <div class="col-12 text-center">
+                                        <div class="text-white" style="background-color: #00566a; padding: 20px 10px 20px 10px">
+                                            Updated
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-4">
+                                    <span>*ZIP for teletext, HTML for text</span>
+                                    <br />
+                                    <span>**WST teletext Only</span>
+                                </div>
+                            </section>
+                        </div>
                     </div>
-                    <hr class="my-3" />
-                    <span>
-                        <span aria-hidden="true">
-                            The table(s) below are responsive; to view more of the information, simply scroll the table in both directions.
-                        </span>
-                        <span class="visually-hidden">
-                            The table or tables below are responsive; to view more of the information, simply scroll the table both
-                            horizontally and vertically.
-                        </span>
-                    </span>
-                    <hr class="my-3" />
-                    <p class="fs-xl fw-bold">Downloading/Viewing Data</p>
-                    <p>
-                        <strong style="color: #1c4ded">Teletext</strong>: To download a sample, look for the ZIP icon (<i
-                            class="bi bi-file-zip-fill"
-                        ></i
-                        >) in the ZIP column. To view images from each sample, click the sample date in the "Date" column. To view the
-                        teletext stream, click the teletext icon in the "View Teletext Stream" column.
-                    </p>
-                    <p>
-                        <strong style="color: #00aaff">Text</strong>: To view a sample, look for the HTML icon (<i
-                            class="bi bi-filetype-html"
-                        ></i
-                        >) in the "HTML," "TEXT1," or "TEXT2" columns.
-                    </p>
-                    <p>
-                        <strong style="color: #9d00ff">Gemstar/StarSight</strong>: To view EPG data, look for a linked value in the "Date
-                        Range" column.
-                    </p>
                 </div>
-                <section id="color-key">
-                    <div class="p-6 border border-2 border-light rounded-2">
-                        <h2 class="text-center">Row Color Key</h2>
-                        <div class="row g-3 mt-2">
-                            <div class="xl:col-3 lg:col-3 md:col-3 sm:col-6 text-center">
-                                <div style="background-color: #00821e; padding: 25px 10px 25px 10px; color: #fff">New Addition</div>
-                            </div>
-                            <div class="xl:col-3 lg:col-3 md:col-3 sm:col-6 text-center">
-                                <div style="background-color: #900; padding: 25px 10px 25px 10px; color: #fff">No ZIP/HTML*</div>
-                            </div>
-                            <div class="xl:col-3 lg:col-3 md:col-3 sm:col-6 text-center">
-                                <div style="background-color: #830096; padding: 25px 10px 25px 10px; color: #fff">Not Cleaned**</div>
-                            </div>
-                            <div class="xl:col-3 lg:col-3 md:col-3 sm:col-6 text-center">
-                                <div style="background-color: #00566a; padding: 25px 10px 25px 10px; color: #fff">Updated</div>
-                            </div>
-                        </div>
-                        <div class="mt-4">
-                            <span>*ZIP for teletext, HTML for text</span>
-                            <br />
-                            <span>**WST teletext Only</span>
-                        </div>
-                    </div>
-                </section>
+
                 <hr aria-hidden="true" />
                 <div id="sort-controls"></div>
                 <div id="results"></div>
@@ -368,7 +383,7 @@
             </div>
             <div style="padding: 20px">
                 <small class="fg-white">
-                    Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026 - TVTA
+                    Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026-2027 - TVTA
                 </small>
                 <br />
                 <br />

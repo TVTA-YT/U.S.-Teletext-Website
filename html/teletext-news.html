@@ -249,21 +249,17 @@
                 <hr aria-hidden="true" />
                 <div id="story-grid" aria-live="polite"></div>
                 <article id="story-view" hidden tabindex="-1"></article>
-
                 <!-- * BEGIN IMAGE MODAL -->
-                <div class="modal fade" id="imageModal" tabindex="-1" aria-labelledby="imageModalLabel" aria-hidden="true" role="dialog">
-                    <div class="modal-dialog modal-lg modal-dialog-centered">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-                            <div class="modal-body">
-                                <img src="../images/decoded-pages/ExtraVision_1983-03-15_1.png" alt="" class="img-fluid" id="modalImage" />
-                                <p id="modalCaption"></p>
-                            </div>
-                        </div>
+                <dialog class="dialog dialog-lg" id="imageModal" aria-labelledby="imageModalLabel">
+                    <div class="dialog-header">
+                        <h2 class="dialog-title fs-lg" id="imageModalLabel">Image</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
                     </div>
-                </div>
+                    <div class="dialog-body">
+                        <img alt="" class="img-fluid" id="modalImage" />
+                        <p id="modalCaption" class="mb-0 mt-2"></p>
+                    </div>
+                </dialog>
                 <!-- * END IMAGE MODAL -->
                 <!-- Floating theme button, bottom-right -->
                 <button
@@ -342,6 +338,6 @@
         </footer>
         <script src="../js/color-modes.js"></script>
         <script src="../js/image-modal.js"></script>
-        <script src="../js/teletext-news.js"></script>
+        <!-- <script src="../js/teletext-news.js"></script> -->
     </body>
 </html>

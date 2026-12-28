@@ -37,6 +37,7 @@
             crossorigin="anonymous"
         />
         <link rel="stylesheet" href="css/color-overrides.css" />
+        <link rel="stylesheet" href="css/newest-samples.css" />
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -304,29 +305,40 @@
                         </div>
                         <div class="xl:col-9">
                             <section id="new-samples">
-                                <h2>
-                                    <span class="visually-hidden">Newest samples</span>
-                                    <img src="images/banners/light/New-Samples_light.png" alt="" class="max-w-100 light-mode-image" />
-                                    <img src="images/banners/dark/New-Samples.png" alt="" class="max-w-100 dark-mode-image" />
-                                </h2>
-                                <div class="container">
-                                    <div class="row pt-8">
-                                        <div class="xl:col-6 lg:col-6 md:col-12 sm:col-12" id="recent-additions-column">
-                                            <h3 class="text-center fs-3xl fw-bold">Newest TTX Streams</h3>
-                                            <p class="text-center">
-                                                Click on the sample date to view each newly uploaded (or updated) teletext stream. Scroll
-                                                table to view more results.
-                                            </p>
-                                            <div id="recent-viewable-samples"></div>
-                                        </div>
-                                        <div class="xl:col-6 lg:col-6 md:col-12 sm:col-12" id="newest-viewable-teletext-column">
-                                            <h3 class="text-center fs-3xl fw-bold">25 Newest Additions</h3>
-                                            <p class="text-center">
-                                                Click on the sample date to view images from each sample (teletext only). Scroll table to
-                                                view more results.
-                                            </p>
-                                            <div id="recent-additions"></div>
-                                        </div>
+                                <div class="row pt-4 gy-5" id="newest-samples-row">
+                                    <div class="xl:col-6 col-12" id="newest-samples-block">
+                                        <h2>
+                                            <span class="visually-hidden">Newest samples</span>
+                                            <img
+                                                src="images/banners/light/Newest-TTX-Samples_light.png"
+                                                alt=""
+                                                class="max-w-100 light-mode-image"
+                                            />
+                                            <img
+                                                src="images/banners/dark/Newest-TTX-Samples.png"
+                                                alt=""
+                                                class="max-w-100 dark-mode-image"
+                                            />
+                                        </h2>
+                                        <p class="text-center">Scroll horizontally to view the 25 newest teletext samples.</p>
+                                        <div id="newest-samples"></div>
+                                    </div>
+                                    <div class="xl:col-6 col-12" id="newest-viewable-teletext-column">
+                                        <h2>
+                                            <span class="visually-hidden">Newest samples</span>
+                                            <img
+                                                src="images/banners/light/Newest-TXT-VBI-Samples_light.png"
+                                                alt=""
+                                                class="max-w-100 light-mode-image"
+                                            />
+                                            <img
+                                                src="images/banners/dark/Newest-TXT-VBI-Samples.png"
+                                                alt=""
+                                                class="max-w-100 dark-mode-image"
+                                            />
+                                        </h2>
+                                        <p class="text-center">Scroll horizontally to view the 25 newest text and VBI samples.</p>
+                                        <div id="newest-text-samples"></div>
                                     </div>
                                 </div>
                             </section>
@@ -334,6 +346,7 @@
                     </div>
                 </div>
             </section>
+
             <section id="nata-updates_nata-mission" style="padding-top: 15%">
                 <div class="container-fluid">
                     <div class="row">
@@ -693,6 +706,7 @@
             </div>
         </footer>
         <script src="js/color-modes.js"></script>
+        <script src="js/newest-samples.js"></script>
         <script src="js/recent-additions.js"></script>
         <script src="js/site-updates.js"></script>
         <!-- WGBH Scoop photo tooltip -->
@@ -705,181 +719,6 @@
                     }),
             );
         </script>
-        <!-- Animated site logo -->
-        <!-- <script>
-            // ~ Animated site logo in the style of an NABTS page
-            (() => {
-                // ^ Configurations
-                const config = {
-                    // The outlines' draw time per NABTS packet
-                    msPerPacket: 55,
-
-                    // Standard NABTS data block size
-                    bytesPerPacket: 28,
-
-                    // The height of each fill scan line in SVG viewBox units
-                    scanlineHeight: 1.25,
-
-                    // The fill time per scan line
-                    msPerScanline: 3,
-
-                    // This is set per theme in CSS
-                    outlineColor: "var(--nata-draw)",
-
-                    // The width of the outlines
-                    outlineWidth: 1,
-
-                    // The pause between the finished outline pass and start of the fill pass
-                    pauseBeforeFillMs: 400,
-
-                    // The delay before the animation starts
-                    startDelayMs: 500,
-                };
-
-                const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-                const logoSvg = document.getElementById("nata");
-                const reducedMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-
-                // Increases each time the animation starts so an older run knows to stop
-                let currentRunId = 0;
-
-                // Rough NAPLPS byte cost (opcode plus around 1.5 bytes per coordinate value)
-                const estimateNaplpsBytes = (pathData) => {
-                    const coordinateCount = (pathData.match(/-?\d*\.?\d+/g) || []).length;
-                    return 2 + Math.ceil(coordinateCount * 1.5);
-                };
-
-                // ^ Setup: each path becomes an outline (stroke) plus a filled copy revealed by a growing clip rectangle
-                const clipDefinitions = document.createElementNS(SVG_NAMESPACE, "defs");
-                logoSvg.insertBefore(clipDefinitions, logoSvg.firstChild.nextSibling);
-
-                const glyphs = [...logoSvg.querySelectorAll("path")].map((outlinePath, index) => {
-                    const bounds = outlinePath.getBBox();
-
-                    // Clip rectangle that grows downward to reveal the fill
-                    const clipPath = document.createElementNS(SVG_NAMESPACE, "clipPath");
-                    clipPath.id = "nabts-clip-" + index;
-                    const revealRect = document.createElementNS(SVG_NAMESPACE, "rect");
-
-                    // Attributes for the fill
-                    revealRect.setAttribute("x", bounds.x - 1);
-                    revealRect.setAttribute("y", bounds.y - 1);
-                    revealRect.setAttribute("width", bounds.width + 2);
-                    revealRect.setAttribute("height", 0);
-                    clipPath.appendChild(revealRect);
-                    clipDefinitions.appendChild(clipPath);
-
-                    // Filled copy of the path, placed behind the outline
-                    const filledCopy = outlinePath.cloneNode();
-                    filledCopy.setAttribute("fill", "currentColor");
-                    filledCopy.setAttribute("clip-path", `url(#${clipPath.id})`);
-                    outlinePath.before(filledCopy);
-
-                    // The original path becomes the outline
-                    outlinePath.setAttribute("fill", "none");
-                    outlinePath.setAttribute("stroke-width", config.outlineWidth);
-                    outlinePath.setAttribute("stroke-linejoin", "miter");
-
-                    const byteCount = estimateNaplpsBytes(outlinePath.getAttribute("d"));
-                    return {
-                        outlinePath,
-                        revealRect,
-                        outlineLength: outlinePath.getTotalLength(),
-                        packetCount: Math.max(1, Math.ceil(byteCount / config.bytesPerPacket)),
-                        fillHeight: bounds.height + 2,
-                    };
-                });
-
-                // & Timing helpers
-                // * Calls "onFrame" with progress from 0 to 1 over "durationMs", This will stop early if a newer run has started
-                const animate = (durationMs, onFrame, runId) =>
-                    new Promise((resolve) => {
-                        const startTime = performance.now();
-                        const frame = (now) => {
-                            if (runId !== currentRunId) return resolve();
-                            const progress = durationMs <= 0 ? 1 : Math.min(1, (now - startTime) / durationMs);
-                            onFrame(progress);
-                            progress < 1 ? requestAnimationFrame(frame) : resolve();
-                        };
-                        requestAnimationFrame(frame);
-                    });
-
-                const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-                // & Logo states
-                function hideLogo() {
-                    for (const glyph of glyphs) {
-                        glyph.revealRect.setAttribute("height", 0);
-                        glyph.outlinePath.style.stroke = config.outlineColor;
-                        glyph.outlinePath.setAttribute("stroke-dasharray", `${glyph.outlineLength} ${glyph.outlineLength}`);
-                        glyph.outlinePath.setAttribute("stroke-dashoffset", glyph.outlineLength);
-                    }
-                }
-
-                // & Showing the completed logo
-                function showCompletedLogo() {
-                    for (const glyph of glyphs) {
-                        glyph.revealRect.setAttribute("height", glyph.fillHeight);
-                        glyph.outlinePath.style.stroke = "none";
-                    }
-                }
-
-                // & Animation steps
-                // * Outline: vertices plotted as the "POLYGON" data arrives
-                const drawOutline = (glyph, runId) =>
-                    animate(
-                        glyph.packetCount * config.msPerPacket,
-                        (progress) => {
-                            glyph.outlinePath.setAttribute("stroke-dashoffset", glyph.outlineLength * (1 - progress));
-                        },
-                        runId,
-                    );
-
-                // & Flood fill, top to bottom, in discrete scan lines
-                async function fillGlyph(glyph, runId) {
-                    const scanlineCount = Math.ceil(glyph.fillHeight / config.scanlineHeight);
-                    await animate(
-                        scanlineCount * config.msPerScanline,
-                        (progress) => {
-                            const revealedHeight = Math.ceil(progress * scanlineCount) * config.scanlineHeight;
-                            glyph.revealRect.setAttribute("height", Math.min(revealedHeight, glyph.fillHeight));
-                        },
-                        runId,
-                    );
-                    if (runId === currentRunId) glyph.outlinePath.style.stroke = "none";
-                }
-
-                // & Playing the animation
-                async function playDecode() {
-                    const runId = ++currentRunId;
-                    hideLogo();
-                    if (reducedMotionQuery.matches) return showCompletedLogo();
-
-                    // ^ Pass 1: every outline, in order
-                    for (const glyph of glyphs) {
-                        if (runId !== currentRunId) return;
-                        await drawOutline(glyph, runId);
-                    }
-                    if (runId !== currentRunId) return;
-
-                    // ^ Pass 2: fill every glyph in the same order
-                    if (config.pauseBeforeFillMs) await delay(config.pauseBeforeFillMs);
-                    for (const glyph of glyphs) {
-                        if (runId !== currentRunId) return;
-                        await fillGlyph(glyph, runId);
-                    }
-                }
-
-                // ^ Start the animation
-                reducedMotionQuery.addEventListener?.("change", playDecode);
-                if (reducedMotionQuery.matches) {
-                    showCompletedLogo();
-                } else {
-                    hideLogo();
-                    setTimeout(playDecode, config.startDelayMs);
-                }
-            })();
-        </script> -->
         <!-- Current date/time -->
         <script>
             {

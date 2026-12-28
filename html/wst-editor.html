@@ -60,7 +60,6 @@
                 border-radius: 24px;
             }
 
-            /* Keep menus above the sticky status bar, and scroll long ones instead of running off-screen */
             .dropdown-menu {
                 z-index: 1040;
                 max-height: calc(100vh - 6rem);
@@ -231,11 +230,25 @@
                             <p>Before getting started, here are some tips that might be helpful:</p>
                             <ul>
                                 <li>
-                                    When working with Electra samples, you may see pages in the 300 and 800 range. These pages should be
-                                    deleted since these are data services being interpreted as teletext pages. To delete multiple pages at
-                                    once, click the checkbox next to the first page to delete, hold the "Shift" key, scroll down to the
-                                    final page to delete, then click its checkbox. All pages in that range will now be checked. Click
-                                    "Removed checked" to delete all these pages at once. Keyfax samples may also have these pages.
+                                    When working with Electra samples, you may see pages in the 300 and 800 range.
+                                    <strong class="fg-danger">
+                                        These pages should be deleted since these are data services being interpreted as teletext pages.
+                                    </strong>
+                                    To delete multiple pages at once, click the checkbox next to the first page to delete, hold the "Shift"
+                                    key, scroll down to the final page to delete, then click its checkbox. All pages in that range will now
+                                    be checked. Click "Removed checked" to delete all these pages at once. Keyfax samples may also have
+                                    these pages.
+                                </li>
+                                <li class="mt-4">
+                                    In later Electra, if you see any pages between 152 and 198, these are usually duplicate pages of other
+                                    pages in the sample. Pay attention to the page number in the header. For example, if you see P170 in an
+                                    Electra sample, and it's the same page as P120,
+                                    <strong class="fg-danger"> it should be deleted since this is not a real page in the sample. </strong>
+                                    The same also applies with pages that have letters in them, such as "P12C".
+                                    <strong class="fg-danger">
+                                        Any listed page numbers with letters have damaged headers and are not actual pages, so those should
+                                        be deleted.
+                                    </strong>
                                 </li>
                                 <li class="mt-4">
                                     If a sample has cable news service pages (AP/Reuters/UPI), cleaning those is not required as it can be a
@@ -986,7 +999,7 @@
             </div>
             <div style="padding: 20px">
                 <small class="fg-white">
-                    Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026 - TVTA
+                    Website <span class="copyright-symbol" aria-hidden="true">&copy;</span> Copyright 2026-2027 - TVTA
                 </small>
                 <br />
                 <br />

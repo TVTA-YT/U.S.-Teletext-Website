@@ -380,27 +380,48 @@ function drawCell(context, left, top, byteValue, foregroundColor, backgroundColo
 }
 
 // & Whether the row under a Double Height code is free for the bottom half of the text
-// * Broadcasters leave that row empty (or send the same text again), since a TV never shows it.
-// * A row below with its own text means the code is damage (a stray 0D in the middle of a story), so the row is drawn normally and the one below stays visible,
-// * unless the row starts with the code (see startsWithDoubleHeight)
-const DOUBLE_HEIGHT_REPEAT_SHARE = 0.8;
+// * Broadcasters leave that row empty under the double-height text, or send the same text again, since a TV never shows it. They often
+// * keep the row's own graphics there, such as the side borders of a boxed table (1983 Keyfax rates: "5 ... j" under each rate), or a
+// * clock or page number where the row above is blank. So only the columns where the row above has double-height text count: the row
+// * below is free if, in those columns, it's blank or the same, allowing a stray damaged character or two.
+// * A row below with its own text under the double-height text means the code is damage (a stray 0D in the middle of a story), so the
+// * row is drawn normally and the one below stays visible, unless the row starts with the code (see startsWithDoubleHeight)
+const DOUBLE_HEIGHT_CLASH_SHARE = 0.1;   // share of the double-height text's columns where the row below may have other characters
+const DOUBLE_HEIGHT_MIN_CLASHES = 1;
 function isRowFreeForDoubleHeight(rowBelow, rowBytes) {
     if (!rowBelow) return true;
-    const visible = rowBelow.filter(byteValue => (byteValue & SEVEN_BIT_MASK) > SPACE);
-    if (visible.length === 0) return true;
-    const same = rowBelow.filter((byteValue, column) => (byteValue & SEVEN_BIT_MASK) === (rowBytes[column] & SEVEN_BIT_MASK)).length;
-    return same >= rowBelow.length * DOUBLE_HEIGHT_REPEAT_SHARE;
+    const isVisible = byteValue => (byteValue & SEVEN_BIT_MASK) > SPACE;
+    if (!rowBelow.some(isVisible)) return true;
+
+    // The columns drawn double height: from Double Height (0D) until Normal Size (0C)
+    let isDouble = false;
+    let textColumns = 0;
+    let clashes = 0;
+    for (let column = 0; column < COLUMN_COUNT; column++) {
+        const above = rowBytes[column] & SEVEN_BIT_MASK;
+        if (above === ControlCode.DOUBLE_HEIGHT) isDouble = true;
+        else if (above === ControlCode.NORMAL_SIZE) isDouble = false;
+        if (!isDouble || !isVisible(above)) continue;
+        textColumns++;
+        const below = rowBelow[column] & SEVEN_BIT_MASK;
+        if (isVisible(below) && below !== above) clashes++;
+    }
+
+    // A row with no double-height text over a row with something on it: the code is most likely damage
+    if (textColumns === 0) return false;
+    return clashes <= Math.max(DOUBLE_HEIGHT_MIN_CLASHES, textColumns * DOUBLE_HEIGHT_CLASH_SHARE);
 }
 
-// & Whether a row starts with Double Height: nothing but control codes before the 0D (e.g. red, then 0D, then "TELETEXT TRANSMISSION")
-// * That's how pages are laid out, while damage puts a stray 0D among the text. Such a row is drawn double height even when the row below
-// * has text of its own, as a TV does (it never shows that row), e.g. the KOIN and WTBS test pages. Column 0 is skipped, as the
-// * edge of the line is often damaged
+// & Whether a row starts with Double Height: nothing but control codes and spaces before the 0D (e.g. red, then 0D, then "TELETEXT
+// * TRANSMISSION", or the 1987 Infotext pages' two spaces, white, then 0D, to indent the line). That's how pages are laid out, while
+// * damage puts a stray 0D among the text. Such a row is drawn double height even when the row below has text of its own, as a TV does
+// * (it never shows that row), e.g. the KOIN and WTBS test pages, and Infotext P100, which hides editors' names (JASMIN, EDITOR) under
+// * its double-height lines. Column 0 is skipped, as the edge of the line is often damaged
 function startsWithDoubleHeight(rowBytes) {
     for (let column = 1; column < COLUMN_COUNT; column++) {
         const byteValue = rowBytes[column] & SEVEN_BIT_MASK;
         if (byteValue === ControlCode.DOUBLE_HEIGHT) return true;
-        if (!isControlCode(byteValue)) return false;
+        if (byteValue !== SPACE && !isControlCode(byteValue)) return false;
     }
     return false;
 }

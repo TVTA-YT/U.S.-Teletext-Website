@@ -294,7 +294,7 @@ function compareDatesDesc(a, b) {
 // & Build dynamic SQL query
 async function exportTable(db, config) {
     const now = Math.floor(Date.now() / 1000);
-    const columns = [...config.columns, "Date_Updated"].map(column => `t.${column}`).join(", ");
+    const columns = [...config.columns, "Date_Updated", "Update_Reason"].map(column => `t.${column}`).join(", ");
     const dateField = config.dateField || "Date";
     const nat = natIdSql(config);
 
@@ -401,12 +401,15 @@ async function getAllCounts(db) {
 // & Find recently added records
 async function getRecentFromDataset(db, config) {
 
-    // The homepage table only needs values from the "Date", "Date_Added", "Recovered_By", and "Service_Name" columns
+    // The homepage cards need these columns from every table
     const dateField = config.dateField || "Date";
-    const selectColumns = ["Date_Added", "Recovered_By", "Service_Name"];
+    const selectColumns = ["Year", "Date_Added", "Recovered_By", "Service_Name"];
 
-    // This selects the IA ID only from tables that have it
-    if (config.columns.includes("IA_ID")) selectColumns.push("IA_ID");
+    // These are only selected from tables that have them. Text services link with "TEXT1"/"TEXT2" or "HTML_Link"; EPG services link with "Data"
+    for (const column of ["IA_ID", "TEXT1", "TEXT2", "HTML_Link", "Data"]) {
+        if (config.columns.includes(column)) selectColumns.push(column);
+    }
+
     const columns = selectColumns.map(column => `t.${column}`).join(", ");
     const nat = natIdSql(config);
 
@@ -426,14 +429,16 @@ async function getRecentFromDataset(db, config) {
     return result.results;
 }
 
-// & Figure out the 25 newest records across all datasets
+// & Figure out the 25 newest records across the text service and EPG datasets
 async function getRecentAdditions(db) {
-    const entries = Object.entries(tables);
+
+    // Teletext samples have their own scroller on the homepage (see getNewestTeletextSamples)
+    const entries = Object.entries(tables).filter(([, config]) => config.type !== "teletext");
 
     // Run the queries concurrently
     const datasetResults = await Promise.all(entries.map(async ([datasetName, config]) => {
         const rows = await getRecentFromDataset(db, config);
-        return rows.map(row => ({ ...row, __dataset: datasetName }));
+        return rows.map(row => ({ ...row, Dataset: datasetName }));
     }));
 
     const allRecentRows = datasetResults.flat();
@@ -442,11 +447,44 @@ async function getRecentAdditions(db) {
     // ! Date_Added needs a time (e.g. "2026-11-19 12:05:00") for same-day additions to come out in the order they were added
     allRecentRows.sort((a, b) => compareDatesDesc(a.Date_Added, b.Date_Added) || compareDatesDesc(a.Date, b.Date));
 
-    // Return the 10 newest additions
-    return allRecentRows.slice(0, 25).map(row => {
-        delete row.__dataset;
-        return row;
+    // Return the 25 newest additions
+    return allRecentRows.slice(0, 25);
+}
+
+
+/* NEWEST TELETEXT SAMPLES */
+
+// ^ Number of cards shown in the homepage "Newest Teletext Samples" scroller
+const NEWEST_TELETEXT_LIMIT = 25;
+
+// & Find the newest teletext samples (with thumbnails) across all teletext datasets
+async function getNewestTeletextSamples(db) {
+    const entries = Object.entries(tables).filter(([, config]) => config.type === "teletext");
+
+    const statements = entries.map(([, config]) => {
+        const nat = natIdSql(config);
+
+        // NABTS tables have "NABTS_Stream"; WST tables have "Teletext_Sample". The homepage uses these to link to the right viewer
+        const streamColumn = config.isNabts ? "NABTS_Stream" : "Teletext_Sample";
+        const hasValue = column => `LOWER(TRIM(COALESCE(CAST(${column} AS TEXT), ''))) NOT IN ('', 'null', 'n/a')`;
+
+        return db.prepare(`
+            SELECT t.${config.dateField || "Date"} AS Date, t.Date_Added, t.Recovered_By, t.Service_Name, t.IA_ID, t.Thumbnail, t.${streamColumn}${nat.select}
+            FROM ${config.table} AS t
+            ${nat.join}
+            WHERE ${hasValue("t.Date_Added")}
+                AND ${hasValue("t.IA_ID")}
+            ORDER BY t.Date_Added DESC
+            LIMIT ${NEWEST_TELETEXT_LIMIT}
+        `);
     });
+
+    const results = await db.batch(statements);
+
+    return entries
+        .flatMap(([key], index) => results[index].results.map(row => ({ ...row, Dataset: key })))
+        .sort((a, b) => compareDatesDesc(a.Date_Added, b.Date_Added) || compareDatesDesc(a.Date, b.Date))
+        .slice(0, NEWEST_TELETEXT_LIMIT);
 }
 
 
@@ -799,7 +837,7 @@ async function buildGalleryImageList(env, identifier) {
             // Check filename against accepted pattern
             if (!GALLERY_FILE_PATTERN.test(baseName)) continue;
 
-            images.push({ filename: baseName, url: `${galleryImageUrl(object.key)}?v=${object.etag.slice(0, 8)}` });
+            images.push({ filename: baseName, url: galleryImageUrl(object.key) });
         }
 
         cursor = listing.truncated ? listing.cursor : undefined;
@@ -947,7 +985,7 @@ async function handleApi(request, env) {
     /*
     * API CALL: /api/recent-additions
     * This is called on the homepage.
-    * This fetches the ten most recent additions across all the database tables.
+    * This fetches the 25 most recent text service and EPG additions. Teletext samples come from /api/newest-teletext-samples.
     */
     if (url.pathname === "/api/recent-additions") {
         try {
@@ -956,6 +994,22 @@ async function handleApi(request, env) {
         } catch (error) {
             console.error("D1 recent additions query failed:", error);
             return errorResponse(`Database recent additions query failed: ${error.message}`, 500);
+        }
+    }
+
+    /*
+    * API CALL: /api/newest-teletext-samples
+    * This is called on the homepage.
+    * This fetches the 25 newest teletext samples, with their thumbnails, for the scrolling list.
+    */
+    if (url.pathname === "/api/newest-teletext-samples") {
+        try {
+            const response = jsonResponse(await getNewestTeletextSamples(env.DB));
+            response.headers.set("cache-control", "public, max-age=300");
+            return response;
+        } catch (error) {
+            console.error("Newest teletext samples query failed:", error);
+            return errorResponse(`Newest teletext samples query failed: ${error.message}`, 500);
         }
     }
 

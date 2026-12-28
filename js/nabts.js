@@ -310,7 +310,12 @@
             this.stats.packets += 1;
             this.clock += 1;
             if (!packet.valid) { this.stats.prefix_bad += 1; return; }
-            if (packet.all_corrected) this.stats.prefix_test_signal += 1;
+            // A line whose five prefix bytes all needed correction is a test signal or another service read as data
+            // (decode-orc PR #328 refuses it before it becomes a packet). Kept, it took the place of a lost packet: on
+            // WCCO 1989-05-06 4,586 such lines (55 55 ED .., read as channel 000, continuity 14) stood in for the
+            // lost packet 14 of a group, and its copies, one packet short with no hole, became a second edition of the
+            // page that drew the next page's opening over its text. Passed over, the gap is a hole the vote fills.
+            if (packet.all_corrected) { this.stats.prefix_test_signal += 1; return; }
             if (packet.whole) this.stats.prefix_whole += 1;
             if (packet.sync) this._begin(packet); else this._extend(packet);
         }
@@ -1666,7 +1671,7 @@
                     return false;
                 };
                 let changed = 0;
-                for (let i = 0; i < data.length; ) {
+                for (let i = 0; i < data.length;) {
                     if (!sibling.present[i]) { i++; continue; }
                     if (!present[i]) { fixed[i] = theirs[i]; fixedPresent[i] = 1; changed++; i++; continue; }
                     if (same(data[i], theirs[i])) { i++; continue; }
@@ -2989,12 +2994,13 @@
          * background and the Eurythmics ad's face). Null where the intact copies are of different lengths.
          */
         static votedIntact(entry) {
+            const INTACT_VOTE_MIN_OTHERS = 8, INTACT_VOTE_MAX_TRIALS = 24, INTACT_VOTE_STRONG = 5, outvoted = [];
             const intact = entry.intactCopies || [];
             if (intact.length < 2) return null;
             const length = intact[0][0].length;
             if (intact.some(([data]) => data.length !== length)) return null;
             const others = entry.copies.filter(([data]) => data.length === length && !intact.some(([held]) => held === data));
-            const data = [], ties = [];
+            const data = [], ties = [], split = [];
             for (let i = 0; i < length; i++) {
                 const counts = new Map();
                 for (const [held] of intact) counts.set(held[i], (counts.get(held[i]) || 0) + 1);
@@ -3010,8 +3016,59 @@
                 }
                 data.push(leaders[0]);
                 if (leaders.length > 1) ties.push([i, leaders]);
+                else {
+                    // A reading held by a third of the intact copies or more, the grammar may prefer
+                    const runnerUp = [...counts].filter(([byte]) => byte !== leaders[0]).sort((a, b) => b[1] - a[1])[0];
+                    if (runnerUp && runnerUp[1] * 3 >= intact.length && ODD_PARITY[runnerUp[0] & 0xFF]) split.push([i, [leaders[0], runnerUp[0]]]);
+                }
             }
-            return ties.length ? settleTiesByGrammar(data, ties) : data;
+            // JS-only: where the vote over all the copies reads a byte otherwise, and the other copies hold its reading
+            // eight times or more, half again as often as the intact copies' and four times for each intact copy holding
+            // theirs, the grammar may take the vote's reading: intact copies can share a misread their checks let through (KSLA
+            // 1986-07-01's US Weather state lines, page 01101: 2 of 3 intact copies read SET LINE 0x2A as 0x4A, as 18
+            // other copies did, against 35; two lines ran across the map)
+            const voted = others.length >= INTACT_VOTE_MIN_OTHERS ? Catalog.votedCopies(entry)[0] : null;
+            if (voted && voted.length === length) {
+                for (let i = 0; i < length; i++) {
+                    const mine = data[i], theirs = voted[i];
+                    if (mine === theirs) continue;
+                    let forTheirs = 0, forMine = 0, intactMine = 0;
+                    for (const [held, present] of others) {
+                        if (!present[i]) continue;
+                        if (held[i] === theirs) forTheirs++; else if (held[i] === mine) forMine++;
+                    }
+                    for (const [held] of intact) if (held[i] === mine) intactMine++;
+                    if (forTheirs < INTACT_VOTE_MIN_OTHERS || forTheirs < 4 * intactMine) continue;
+                    // (five times as many as hold theirs: taken outright, as an overwhelming vote overrules a lone
+                    // intact copy; KSLA 1986-07-01's AL West eagle, 3 intact copies against 50 others)
+                    if (forTheirs >= INTACT_VOTE_STRONG * forMine) {
+                        data[i] = theirs;
+                        for (let t = ties.length - 1; t >= 0; t--) if (ties[t][0] === i) ties.splice(t, 1);
+                        for (let t = split.length - 1; t >= 0; t--) if (split[t][0] === i) split.splice(t, 1);
+                        continue;
+                    }
+                    if (2 * forTheirs >= 3 * forMine) outvoted.push([i, theirs]);
+                }
+            }
+            // JS-only: where the intact copies split, a third of them or more holding another reading, the grammar
+            // settles it as it does for contested votes (KSLA 1986-07-01's National Weather sun: SETLINE's third
+            // coordinate byte, 0x58, read as LINE 0xA8 by most of its 11 intact copies; the sun's last two rays ran
+            // to the corner of the screen)
+            let settled = ties.length ? settleTiesByGrammar(data, ties) : data;
+            // (the vote's readings are tried one by one, wherever the problem they take away is found: a misread
+            // opcode is often blamed at the command before it)
+            if (outvoted.length) {
+                let [severe, problems] = grammarProblems(settled);
+                for (const [i, theirs] of outvoted.slice(0, INTACT_VOTE_MAX_TRIALS)) {
+                    if (!problems) break;
+                    const trial = [...settled];
+                    trial[i] = theirs;
+                    const [trialSevere, trialProblems] = grammarProblems(trial);
+                    if (trialSevere <= severe && trialProblems < problems) { settled = trial; severe = trialSevere; problems = trialProblems; }
+                }
+            }
+            const stillSplit = split.filter(([i, [mine]]) => settled[i] === mine);
+            return stillSplit.length ? settleContestedByGrammar(settled, stillSplit) : settled;
         }
 
         /**
@@ -4813,6 +4870,7 @@
             default: return 0;
         }
     };
+    const SELECT_COLOR_SLACK = 0, SELECT_COLOR_ABSORBED = 14;     // (one command's worth: a longer run is broken already)
     const PACE_PDI = {
         0x20: 'reset', 0x21: 'domain', 0x22: 'text', 0x23: 'texture', 0x24: 'pointSet', 0x25: 'pointSet',
         0x38: 'field', 0x3C: 'setColor', 0x3D: 'wait', 0x3E: 'selectColor', 0x3F: 'blink'
@@ -5462,7 +5520,17 @@
             else if (opcode === 0x22) this.pdiText(operands);
             else if (opcode === 0x23) this.pdiTexture(operands);
             else if (opcode === 0x3C) this.pdiSetColor(operands);
-            else if (opcode === 0x3E) this.pdiSelectColor(operands);
+            else if (opcode === 0x3E) {
+                this.pdiSelectColor(operands);
+                // JS-only: SELECT COLOR takes a drawing color and a background at most; a run of operands well past that
+                // (a coordinate's worth more) is nearly always the next command's, its opcode misread as an operand (KSLA 1986-07-01's HEADLINES
+                // ribbon: SET ARC 0x2F read as 0x4F by its lone intact copy and 15 others, 46 holding 0x2F; the arc
+                // went undrawn and the ribbon took the wrong colors)
+                if (this.checkingOnly && this.fmt[0]) {
+                    const values = Math.ceil(operandBytes.length / this.fmt[0]);
+                    if (values > 2 + SELECT_COLOR_SLACK && values <= SELECT_COLOR_ABSORBED) this.noteProblem();
+                }
+            }
             else if (opcode === 0x3F) this.pdiBlink(operands);
             else if (opcode === 0x3D) {                         // WAIT (§5.3.2.8)
                 // The first byte must be the Figure 28 format byte (0x5C), or the whole command is a null operation;
