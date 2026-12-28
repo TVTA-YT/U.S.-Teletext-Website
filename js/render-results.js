@@ -167,6 +167,8 @@ async function renderResults(config) {
         return;
     }
 
+    renderUpdateAlert(rows, sortSecondaryField ?? 'Date');
+
     // ^ Affiliate search: which field to search, and the current query (also read from ?affiliate= in the URL)
     // Only offered on All Records; a year/filtered view ignores it, including any ?affiliate= left in the URL
     const affiliateField = showAllRows ? resolveAffiliateField(affiliateSearch, columns) : null;
@@ -196,7 +198,7 @@ async function renderResults(config) {
     function refresh() {
         const visible = getVisibleRows();
 
-        if (countEl) countEl.textContent = `${visible.length} result${visible.length === 1 ? '' : 's'} found`;
+        if (countEl) countEl.textContent = `Total result${visible.length === 1 ? '' : 's'}: ${visible.length} `;
 
         if (visible.length === 0) {
             container.innerHTML = affiliateQuery
@@ -496,6 +498,89 @@ function renderAccessibleCell(visibleHtml, spokenText, extraAttributes = '') {
 // The Worker accepts either, so old USTT_/CATT_ links keep working
 function getSampleLinkId(row) {
     return String(hasRealValue(row.NAT_ID) ? row.NAT_ID : row.IA_ID).trim();
+}
+
+// ^ Month names for the dates in the update alert
+const ALERT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// & Format "1985-02-01" as "Feb 01, 1985". Anything else (e.g. an EPG date range) is shown as it's stored
+function formatAlertDate(value) {
+    const text = String(value).trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    const month = match ? ALERT_MONTHS[Number(match[2]) - 1] : null;
+    return month ? `${month} ${match[3]}, ${match[1]}` : text;
+}
+
+// & Format "Date_Updated" as "Dec 27, 2026, 10:54 AM EST" (Eastern Time) or just the date if no time was stored
+function formatUpdatedDate(value) {
+    const text = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatAlertDate(text);
+
+    const isPlainTimestamp = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text);
+    const date = new Date(isPlainTimestamp ? `${text.replace(' ', 'T')}Z` : text);
+    if (Number.isNaN(date.getTime())) return text;
+
+    return date.toLocaleString('en-US', {
+        month: 'short', day: '2-digit', year: 'numeric',
+        hour: 'numeric', minute: '2-digit',
+        timeZone: 'America/New_York', timeZoneName: 'short'
+    });
+}
+
+// & Sample name for the update alert, e.g. "ExtraVision (Feb 01, 1985) [NAT_1234567]"
+// * Text and EPG services don't have NAT IDs so only the name and date is displayed for those services
+function getAlertSampleName(row, dateField) {
+    const parts = [String(row.Service_Name ?? '').trim()];
+    if (hasRealValue(row[dateField])) parts.push(`(${formatAlertDate(row[dateField])})`);
+    if (hasRealValue(row.NAT_ID)) parts.push(`[${String(row.NAT_ID).trim()}]`);
+    return parts.filter(Boolean).join(' ');
+}
+
+// & Show one alert covering every highlighted "Updated" row on the page
+// * "isUpdated" is the same 7-day flag that colors the rows. After that time, the alert goes away
+function renderUpdateAlert(rows, dateField) {
+    const host = document.getElementById('update-alert');
+    if (!host) return;
+
+    host.innerHTML = '';
+
+    const updated = rows
+        .filter(row => row.isUpdated === true)
+        .sort((a, b) => String(a[dateField] ?? '').localeCompare(String(b[dateField] ?? '')));
+    if (updated.length === 0) return;
+
+    // Group the samples by reason so a reason shared by several samples is only listed once
+    const samplesByReason = new Map();
+    for (const row of updated) {
+        if (!hasRealValue(row.Update_Reason)) continue;
+        const reason = String(row.Update_Reason).trim();
+        if (!samplesByReason.has(reason)) samplesByReason.set(reason, []);
+
+        // Label with the NAT ID or the name and date for services without one
+        samplesByReason.get(reason).push(hasRealValue(row.NAT_ID) ? String(row.NAT_ID).trim() : getAlertSampleName(row, dateField));
+    }
+
+    // Note which samples each reason is for unless one reason covers every sample listed
+    const reasons = [...samplesByReason].map(([reason, samples]) =>
+        samples.length === updated.length ? reason : `${samples.join(', ')}: ${reason}`
+    );
+
+    const toList = (items, className) =>
+        `<ul class="${className}">${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+
+    const samplesIntro = updated.length === 1
+        ? 'The following sample has been updated:'
+        : 'The following samples have been updated:';
+    const reasonsIntro = reasons.length === 1 ? 'The update reason is below:' : 'Update reasons are below:';
+
+    host.innerHTML = `
+        <div class="alert alert-info">
+            <h2 class="alert-heading fs-3 text-center">Recently Updated Samples</h2>
+            <hr />
+            <p class="mb-1">${samplesIntro}</p>
+            ${toList(updated.map(row => `${getAlertSampleName(row, dateField)} - Updated ${formatUpdatedDate(row.Date_Updated)}`), reasons.length > 0 ? 'mb-3' : 'mb-0')}
+            ${reasons.length > 0 ? `<p class="mb-1">${reasonsIntro}</p>${toList(reasons, 'mb-0')}` : ''}
+        </div>`;
 }
 
 // Prevent any null or undefined values from being treated as real data

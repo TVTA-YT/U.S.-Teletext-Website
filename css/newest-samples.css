@@ -1,0 +1,191 @@
+/* * Border colors * */
+#newest-samples {
+    --sample-border-color: #0000aa;
+}
+
+[data-bs-theme="dark"] #newest-samples {
+    --sample-border-color: #0019ff;
+}
+
+#newest-text-samples {
+    --sample-border-color: var(--photo-collage-bg-color);
+}
+
+/* * Text/EPG container arrow buttons * */
+#newest-text-samples .newest-samples-controls {
+    --sample-border-color: #009999;
+}
+
+[data-bs-theme="dark"] #newest-text-samples .newest-samples-controls {
+    --sample-border-color: #0ff;
+}
+
+/* ~ Gemstar and StarSight use magenta since they're VBI services */
+.newest-sample[data-service="starsight"] {
+    --sample-border-color: #990099;
+}
+
+.newest-sample[data-service="gemstar"] {
+    --sample-border-color: #990099;
+}
+
+[data-bs-theme="dark"] .newest-sample[data-service="starsight"] {
+    --sample-border-color: #f0f;
+}
+
+[data-bs-theme="dark"] .newest-sample[data-service="gemstar"] {
+    --sample-border-color: #f0f;
+}
+
+/* * Arrow buttons * */
+.newest-samples-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.newest-samples-controls button {
+    width: 44px;
+    height: 44px;
+    border: 3px solid var(--sample-border-color);
+    background-color: transparent;
+    color: var(--text-color);
+    font-size: 1.25rem;
+}
+
+.newest-samples-controls button:hover:not(:disabled) {
+    border-color: var(--text-color);
+}
+
+.newest-samples-controls button:disabled {
+    opacity: 0.4;
+}
+
+/* * Scrolling area * */
+.newest-samples-scroll {
+    /* ! Keep each card's "visually-hidden" link text inside the scroller */
+    position: relative;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-color: #0000aa transparent;
+}
+
+.newest-samples-scroll:focus-visible,
+.newest-samples-controls button:focus-visible {
+    outline: 3px solid var(--text-color);
+    outline-offset: 2px;
+}
+
+.newest-samples-list {
+    display: flex;
+    gap: 1rem;
+    margin: 0;
+    padding: 0 0 1rem;
+    list-style: none;
+}
+
+.newest-sample {
+    display: flex;
+    flex: 0 0 min(380px, 85vw);
+    flex-direction: column;
+    border: 3px solid var(--sample-border-color);
+    color: var(--text-color);
+    text-align: center;
+    scroll-snap-align: start;
+}
+
+.newest-sample-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 112px;
+    padding: 0.75rem 0.5rem;
+}
+
+.newest-sample-logo {
+    width: auto;
+    max-width: min(200px, 100%);
+    height: auto;
+    max-height: 48px;
+}
+
+.newest-sample h4 {
+    margin: 0;
+    color: var(--text-color);
+    font-size: 1.25rem;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.newest-sample-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-block: 3px solid var(--sample-border-color);
+    box-sizing: content-box;
+    background-color: #000;
+    color: #fff;
+    text-decoration: none;
+}
+
+.newest-sample-image img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.newest-sample .newest-sample-date,
+.newest-sample .newest-sample-detail {
+    margin: 0;
+    padding: 0.6rem 0.5rem 0;
+}
+
+.newest-sample .newest-sample-date {
+    font-size: 1.1rem;
+    font-weight: bold;
+}
+
+.newest-sample .newest-sample-detail {
+    padding-top: 0.2rem;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+.newest-sample-links {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    margin-top: auto;
+    padding: 0.25rem 0.5rem 0.6rem;
+}
+
+.newest-sample-links a {
+    display: inline-block;
+    padding: 0.35rem 0;
+    color: var(--text-color);
+    font-weight: bold;
+}
+
+.newest-sample-links a:hover,
+.newest-sample-links a:focus-visible {
+    text-decoration-thickness: 3px;
+}
+
+.newest-sample a:focus-visible {
+    outline: 3px solid var(--text-color);
+}
+
+.newest-text-sample .newest-sample-header {
+    min-height: 52px;
+}
+
+.newest-text-sample .newest-sample-image {
+    aspect-ratio: 1551 / 1412;
+}

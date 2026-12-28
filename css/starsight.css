@@ -1,270 +1,300 @@
 :root {
-  --slot-width: 125px;
-  --epg-has-description: #939dff;
-  --epg-has-no-description: #c9ccdb;
+    --slot-width: 125px;
+    --epg-has-description: #939dff;
+    --epg-has-no-description: #c9ccdb;
 }
 
 @media (max-width: 767px) {
-  :root {
-    --slot-width: 75px;
-  }
+    :root {
+        --slot-width: 75px;
+    }
 }
+
 .starsight,
 .gemstar {
-  font-family: "TU 1000x Regular Modified", sans-serif;
-  width: 100%;
-  max-width: 1500px;
-  overflow: hidden;
+    font-family: "TU 1000x Regular Modified", sans-serif;
+    width: 100%;
+    max-width: 1500px;
+    overflow: hidden;
 }
 
 .starsight-title,
 .starsight-date,
 .gemstar-title,
 .gemstar-title .date-column {
-  padding-left: 6px;
+    padding-left: 6px;
 }
 
 #programSearchResults .search-result.has-description {
-  background-color: var(--epg-has-description);
-  color: #000 !important;
+    background-color: var(--epg-has-description);
+    color: #000 !important;
 }
+
 #programSearchResults .search-result.has-description:hover {
-  filter: brightness(1.08);
+    filter: brightness(1.08);
 }
+
 #programSearchResults .search-result.no-description {
-  background-color: var(--epg-has-no-description);
-  color: #000 !important;
+    background-color: var(--epg-has-no-description);
+    color: #000 !important;
 }
 
 .time-row div,
 .program-row div {
-  padding-left: 4px;
+    padding-left: 4px;
 }
 
 .service-column {
-  width: 120px;
-  min-width: 120px;
-  background-color: #007bff;
-  border-right: 1px solid #dee2e6;
-  max-height: 673px;
-  overflow-y: hidden;
+    width: 120px;
+    min-width: 120px;
+    background-color: #007bff;
+    border-right: 1px solid #dee2e6;
+    max-height: 673px;
+    overflow-y: hidden;
 }
+
 .service-column div {
-  height: 100px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #007bff;
-  border-bottom: 1px solid #dee2e6;
+    height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #007bff;
+    border-bottom: 1px solid #dee2e6;
 }
+
 .service-column .service-header {
-  height: 40px;
-  font-weight: bold;
-  padding-left: 4px;
-  position: sticky;
-  top: 0;
-  z-index: 15;
+    height: 40px;
+    font-weight: bold;
+    padding-left: 4px;
+    position: sticky;
+    top: 0;
+    z-index: 15;
 }
+
 .service-column .service-header div {
-  padding-left: 4px !important;
+    padding-left: 4px !important;
 }
 
 .starsight-title,
 .gemstar-title {
-  text-align: center;
-  background-color: #0019ff;
-  color: #fff800;
-  padding: 0;
-  position: sticky;
-  top: 0;
-  z-index: 20;
+    text-align: center;
+    background-color: #0019ff;
+    color: #fff800;
+    padding: 0;
+    position: sticky;
+    top: 0;
+    z-index: 20;
 }
 
 .starsight-date,
 .gemstar-date {
-  font-size: 1.5em;
-  text-align: center;
-  background-color: #0019ff;
-  color: #fff800;
-  border-top: 1px solid #fff800;
-  /* padding: 5px; */
-  position: sticky;
-  top: 0;
-  z-index: 20;
+    text-align: center;
+    background-color: #0019ff;
+    color: #fff800;
+    border-top: 1px solid #fff800;
+    /* padding: 5px; */
+    position: sticky;
+    top: 0;
+    z-index: 20;
 }
 
 .day-selection {
-  display: grid;
-  text-align: center;
-  grid-auto-flow: column;
-  grid-auto-columns: 150px;
-  overflow-x: auto;
-  width: 100%;
-  vertical-align: middle;
-  color: #000;
-  background-color: #fff800;
-  position: sticky;
-  top: 0;
-  z-index: 20;
+    display: grid;
+    text-align: center;
+    grid-auto-flow: column;
+    grid-auto-columns: 150px;
+    overflow-x: auto;
+    width: 100%;
+    vertical-align: middle;
+    color: #000;
+    background-color: #fff800;
+    position: sticky;
+    top: 0;
+    z-index: 20;
 }
+
 .day-selection div {
-  display: flex;
-  height: 50px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #000;
+    display: flex;
+    height: 50px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #000;
 }
+
 .day-selection .selected {
-  color: #000;
-  background-color: #fff;
+    color: #000;
+    background-color: #fff;
 }
 
 .guide {
-  display: grid;
-  letter-spacing: 20%;
-  grid-template-columns: 100px 120px minmax(0, 1fr);
-  width: 100%;
+    display: grid;
+    letter-spacing: 20%;
+    grid-template-columns: 100px 120px minmax(0, 1fr);
+    width: 100%;
 }
+
 .guide .date-column {
-  width: 100px;
-  min-width: 100px;
-  font-size: 2em;
-  text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #0014c9;
+    width: 100px;
+    min-width: 100px;
+    font-size: 2em;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #0014c9;
 }
+
 .guide .guide-scroll {
-  overflow-x: auto;
-  overflow-y: auto;
-  max-height: 673px;
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 673px;
 }
+
 .guide .guide-scroll .time-row {
-  display: grid;
-  background-color: #0019ff;
-  width: -moz-max-content;
-  width: max-content;
-  position: sticky;
-  top: 0;
-  z-index: 15;
+    display: grid;
+    background-color: #0019ff;
+    width: -moz-max-content;
+    width: max-content;
+    position: sticky;
+    top: 0;
+    z-index: 15;
 }
+
 .guide .guide-scroll .time-row div {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-right: 1px solid #dee2e6;
-  border-bottom: 1px solid #dee2e6;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid #dee2e6;
+    border-bottom: 1px solid #dee2e6;
 }
+
 .guide .guide-scroll .program-row {
-  display: grid;
-  background-color: #fff;
-  width: -moz-max-content;
-  width: max-content;
+    display: grid;
+    background-color: #fff;
+    width: -moz-max-content;
+    width: max-content;
 }
+
 .guide .guide-scroll .program-row div {
-  grid-column: span 1;
-  font-size: 0.6em;
-  height: 100px;
-  padding: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  background-color: #939dff;
-  color: #000;
-  border: 1px solid #000;
-  min-width: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+    grid-column: span 1;
+    font-size: 0.6em;
+    height: 100px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background-color: #939dff;
+    color: #000;
+    border: 1px solid #000;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
+
 .guide .guide-scroll .program-row .no-data {
-  color: #fff;
-  background-color: #424242;
+    color: #fff;
+    background-color: #424242;
 }
+
 .guide .guide-scroll .program-row .short {
-  padding: 2px;
-  font-size: 0.65rem;
+    padding: 2px;
+    font-size: 0.65rem;
 }
+
 .guide .guide-scroll .program-row .has-description {
-  background-color: var(--epg-has-description);
+    background-color: var(--epg-has-description);
 }
+
 .guide .guide-scroll .program-row .no-description {
-  background-color: var(--epg-has-no-description);
+    background-color: var(--epg-has-no-description);
 }
 
 .starsight-mobile,
 .gemstar-mobile {
-  display: grid;
-  overflow: auto;
-  max-height: 600px;
+    display: grid;
+    overflow: auto;
+    max-height: 600px;
 }
+
 .starsight-mobile .corner-cell,
 .starsight-mobile .channel-header,
 .starsight-mobile .time-label,
 .gemstar-mobile .corner-cell,
 .gemstar-mobile .channel-header,
 .gemstar-mobile .time-label {
-  position: sticky;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  border: 1px solid #fff;
-  background-color: #0019ff;
+    position: sticky;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1px solid #fff;
+    background-color: #0019ff;
 }
+
 .starsight-mobile .corner-cell,
 .gemstar-mobile .corner-cell {
-  top: 0;
-  left: 0;
-  z-index: 20;
+    top: 0;
+    left: 0;
+    z-index: 20;
 }
+
 .starsight-mobile .channel-header,
 .gemstar-mobile .channel-header {
-  top: 0;
-  font-size: 0.6em;
+    top: 0;
+    font-size: 0.6em;
 }
+
 .starsight-mobile .time-label,
 .gemstar-mobile .time-label {
-  left: 0;
+    left: 0;
 }
+
 .starsight-mobile .program,
 .starsight-mobile .no-data,
 .gemstar-mobile .program,
 .gemstar-mobile .no-data {
-  font-size: 0.5em;
-  align-content: center;
-  text-align: center;
-  border: 1px solid #fff;
+    font-size: 0.5em;
+    align-content: center;
+    text-align: center;
+    border: 1px solid #fff;
 }
+
 .starsight-mobile .program,
 .gemstar-mobile .program {
-  background-color: #939dff;
-  color: #000;
+    background-color: #939dff;
+    color: #000;
 }
+
 .starsight-mobile .no-data,
 .gemstar-mobile .no-data {
-  background-color: #424242;
+    background-color: #424242;
 }
+
 .starsight-mobile .has-description,
 .gemstar-mobile .has-description {
-  background-color: var(--epg-has-description);
+    background-color: var(--epg-has-description);
 }
+
 .starsight-mobile .no-description,
 .gemstar-mobile .no-description {
-  background-color: var(--epg-has-no-description);
+    background-color: var(--epg-has-no-description);
 }
 
 @media (min-width: 768px) {
-  .starsight-mobile,
-  .gemstar-mobile {
-    display: none;
-  }
+
+    .starsight-mobile,
+    .gemstar-mobile {
+        display: none;
+    }
 }
+
 @media (max-width: 767px) {
-  .guide {
-    display: none;
-  }
-}/*# sourceMappingURL=starsight.css.map */
+    .guide {
+        display: none;
+    }
+}
+
+/*# sourceMappingURL=starsight.css.map */

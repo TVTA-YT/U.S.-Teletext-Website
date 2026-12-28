@@ -850,10 +850,9 @@ function getRatingLabel(description) {
 
 // ^ Service name by date. Gemstar's broadcast guide was GUIDE Plus+ in the 1990s and was renamed
 // ^ TV Guide On Screen in the US after the 2000 Gemstar-TV Guide merger.
-// ! The cutover date below is a placeholder: set "from" to the date you want the new name to start.
 const GEMSTAR_BRANDS = [
     { from: "0000-01-01", name: "GUIDE Plus+", title: "G E M S T A R" },
-    { from: "2003-01-01", name: "TV Guide On Screen", title: "T V\u00a0 G U I D E\u00a0 O N\u00a0 S C R E E N" },
+    { from: "2003-01-01", name: "TV Guide On Screen", title: "T V G\u00a0 O N\u00a0 S C R E E N" },
 ];
 
 // & Pick the brand in effect on a date (YYYY-MM-DD)
