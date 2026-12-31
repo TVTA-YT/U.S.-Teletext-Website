@@ -150,6 +150,10 @@ strong {
     text-align: center;
 }
 
+#site-logo-background {
+    background-color: var(--site-logo-background);
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

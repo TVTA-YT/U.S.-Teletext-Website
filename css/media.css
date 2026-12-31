@@ -413,6 +413,10 @@
         padding-top: 50px;
     }
 
+    #latest-updates {
+        padding-bottom: 15%;
+    }
+
     #color-key {
         border-top: 2px solid #00f;
     }

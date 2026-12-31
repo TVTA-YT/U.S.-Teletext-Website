@@ -13,6 +13,7 @@
     --horizontal-line: #000;
     --tooltip-body-text-color: #fff;
     --photo-collage-bg-color: #019939;
+    --site-logo-background: #0000aa;
 }
 
 [data-bs-theme="dark"] {
@@ -29,6 +30,7 @@
     --horizontal-line: #fff;
     --tooltip-body-text-color: #000;
     --photo-collage-bg-color: #0f0;
+    --site-logo-background: #0019ff;
 }
 
 .table-custom-blue {
