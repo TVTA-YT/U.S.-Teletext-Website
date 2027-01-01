@@ -837,7 +837,8 @@ async function buildGalleryImageList(env, identifier) {
             // Check filename against accepted pattern
             if (!GALLERY_FILE_PATTERN.test(baseName)) continue;
 
-            images.push({ filename: baseName, url: galleryImageUrl(object.key) });
+            // "?v=" changes whenever the file is replaced, so caches fetch the new image instead of the old one
+            images.push({ filename: baseName, url: `${galleryImageUrl(object.key)}?v=${object.etag.slice(0, 8)}` });
         }
 
         cursor = listing.truncated ? listing.cursor : undefined;
@@ -1417,7 +1418,13 @@ export default {
 
         // Text service HTML files, news images, T33 streams, and StarSight/Gemstar JSON (e.g. /files/gemstar/<id>.json) from R2:
         if (url.pathname.startsWith("/files/")) {
-            const key = url.pathname.slice("/files/".length);
+            // The path arrives URL-encoded (a space is "%20"), but R2 keys aren't, so each part is decoded before the lookup
+            let key;
+            try {
+                key = url.pathname.slice("/files/".length).split("/").map(decodeURIComponent).join("/");
+            } catch {
+                return new Response("Not found", { status: 404 });
+            }
 
             // EPG JSON files (StarSight and Gemstar) are in the EPG bucket
             const isJson = key.toLowerCase().endsWith(".json");

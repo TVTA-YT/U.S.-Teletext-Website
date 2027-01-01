@@ -63,6 +63,10 @@
 /* * SERVICE TV IMAGES AND EPG TABLE * */
 
 @media (min-width: 1024px) {
+    .full-site-logo {
+        padding: 100px 30px !important;
+    }
+
     .service-top-padding {
         padding-top: 100px !important;
     }
@@ -402,6 +406,29 @@
         max-width: 40%;
         margin: 0 0 1rem 1rem;
     }
+
+    .first-decoded-image {
+        float: right;
+        max-width: 20%;
+        margin: 0 0 1rem 1rem;
+    }
+
+    .first-decoded-NABTS {
+        float: left;
+        max-width: 20%;
+        margin: 0 0 1rem 1rem;
+    }
+
+    .website-poc-image {
+        float: right;
+        max-width: 20%;
+        margin: 0 1rem 1rem 0;
+    }
+
+    .gemstar-date,
+    .starsight-date {
+        font-size: 1.5em;
+    }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) {
@@ -447,6 +474,11 @@
 
     #input-number {
         width: 12% !important;
+    }
+
+    .full-site-logo {
+        padding: 100px 30px !important;
+        width: 70%;
     }
 
     .electra-images {
@@ -500,11 +532,22 @@
         font-size: 1.5rem;
     }
 
+    #newest-viewable-teletext-column {
+        padding-top: 50px;
+    }
+
+    #latest-updates {
+        padding-bottom: 15%;
+    }
+
     #color-key {
         border-top: 2px solid #00f;
     }
 
-    #pico-image {
+    #pico-image,
+    .first-decoded-image,
+    .first-decoded-NABTS,
+    .website-poc-image {
         display: block;
         margin: 0 auto 1rem;
         max-width: 100%;
@@ -513,6 +556,11 @@
 
     #row-color-key-heading {
         margin-top: 10px;
+    }
+
+    .full-site-logo {
+        padding: 100px 30px ;
+        width: 80%;
     }
 }
 
