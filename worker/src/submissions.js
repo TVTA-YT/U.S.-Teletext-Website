@@ -726,6 +726,93 @@ async function moveObject(bucket, fromKey, toKey) {
 }
 
 
+/* REPROCESSING */
+
+/*
+* & Reopen a published submission: POST /api/admin/sample-submissions/<id>/reopen   {} or {"keepImages": true}
+* * The submission goes back to "held", so its files can be replaced (finish-sample.mjs --json/--zip), then approved again
+* * It stays on the site with its old files until then. Approving publishes it again:
+* * - The ZIP and JSON/T33 are copied over the published ones
+* * - The gallery gets the new images, and images that aren't in it anymore are removed
+* * - The table row is updated (new thumbnail, any columns set when approving, "Date_Updated" and "Update_Reason")
+* * - The manifest is rebuilt. There's no second "Now Available" post
+* * The old gallery images are cleared from the submission unless "keepImages" is set (e.g. only the JSON is being fixed)
+*/
+async function reopenSubmission(request, env, submission) {
+    if (submission.status !== "published") {
+        return jsonResponse({ error: `Only published submissions can be reopened (this one is ${submission.status})` }, 409);
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const keepImages = body.keepImages === true;
+
+    if (!keepImages) await deleteFolder(env.INCOMING, `submissions/${submission.id}/images/`);
+
+    await updateSubmission(env, submission.id, {
+        status: "held",
+        attempts: 0,
+        error: null,
+        zips_copied: 0,
+        teletext_copied: 0,
+        images_copied: 0,
+        images_cursor: null,
+        gallery_built: 0,
+        row_overrides: null,
+        ...(keepImages ? {} : { images_count: 0 })
+    });
+
+    return jsonResponse({ status: "held", imagesCleared: !keepImages });
+}
+
+// & After a reopened submission's new images are copied, remove gallery images that aren't part of it anymore
+async function removeStaleGalleryImages(env, submission, natId) {
+    const incomingPrefix = `submissions/${submission.id}/images/`;
+    const galleryPrefix = `${GALLERY_IMAGE_PREFIX}${natId}/`;
+    const keep = new Set();
+    let cursor;
+
+    do {
+        const listing = await env.INCOMING.list({ prefix: incomingPrefix, cursor, limit: 1000 });
+        for (const object of listing.objects) {
+            keep.add(`${galleryPrefix}${galleryFolderName(submission)}/${object.key.slice(incomingPrefix.length)}`);
+        }
+        cursor = listing.truncated ? listing.cursor : undefined;
+    } while (cursor);
+
+    cursor = undefined;
+    do {
+        const listing = await env.GALLERY.list({ prefix: galleryPrefix, cursor, limit: 1000 });
+        const stale = listing.objects.map(object => object.key).filter(key => !keep.has(key));
+        if (stale.length) await env.GALLERY.delete(stale);
+        cursor = listing.truncated ? listing.cursor : undefined;
+    } while (cursor);
+}
+
+// & Update a reopened submission's existing database table row
+async function updateDatasetRow(env, dataset, submission, natId, thumbnail) {
+    const { key, config } = dataset;
+    const overrides = JSON.parse(submission.row_overrides || "{}");
+
+    const values = {
+        ...(thumbnail || !submission.images_count ? { Thumbnail: thumbnail ?? "" } : {}),
+        ...teletextViewerLink(env, key, config, submission, natId),
+        ...overrides,
+        Date_Updated: easternTimestamp(),
+        Update_Reason: overrides.Update_Reason || "Files and images updated"
+    };
+
+    // Columns this table has, plus the two "Updated" columns every table has (they aren't listed in "columns")
+    const columns = Object.keys(values).filter(column =>
+        (config.columns.includes(column) || column === "Date_Updated" || column === "Update_Reason") && column !== config.idField);
+
+    await env.DB.prepare(`
+        UPDATE ${config.table}
+        SET ${columns.map(column => `${column} = ?`).join(", ")}
+        WHERE ${config.idField} = ?
+    `).bind(...columns.map(column => values[column]), submission.dataset_row_id).run();
+}
+
+
 /* PUBLISHING (CRON) */
 
 // & Publish the oldest queued submission
@@ -785,7 +872,14 @@ export async function processSubmissionQueue(env, tables, options = {}) {
                 WHERE id = ?
             `).bind(submission.id).run();
 
-            // In a shared channel the announcement card below covers this. so it only goes by email there
+            // A reopened submission was already announced, meaning no second "Now Available" announcement
+            if (submission.published_at) {
+                await notify(env, `Republished ${submission.file_base} (${natId})`,
+                    `${submission.file_base} was updated on the site (${submission.images_count} gallery images).\nSubmission ID: ${submission.id}`);
+                return;
+            }
+
+            // In a shared channel the announcement card below covers this; in this case, it only goes by email there
             await notify(env, `Published ${submission.file_base} as ${natId}`,
                 `${submission.file_base} is now on the site as ${natId}.\nSubmission ID: ${submission.id}`,
                 { discord: !sharesOneChannel(env) });
@@ -858,22 +952,33 @@ async function publish(env, tables, submission, options) {
         await updateSubmission(env, submission.id, { teletext_copied: 1 });
     }
 
-    // ^ Copy PNGs to R2
+    // Copy PNGs to R2
     if (submission.images_count > 0 && !submission.images_copied) {
         const finished = await copyGalleryImageBatch(env, submission, natId);
         if (!finished) return { natId, done: false };
 
+        // Reopened: images in the old gallery but not the new one are removed. Images with the same name were overwritten
+        if (submission.published_at) await removeStaleGalleryImages(env, submission, natId);
         await updateSubmission(env, submission.id, { images_copied: 1 });
     }
 
-    // ^ Create database table row
+    // Reopened and published without images. The old gallery and its manifest are removed
+    if (submission.published_at && !submission.images_count && !submission.images_copied) {
+        await deleteFolder(env.GALLERY, `${GALLERY_IMAGE_PREFIX}${natId}/`);
+        await env.GALLERY.delete(galleryManifestKey(natId));
+        await updateSubmission(env, submission.id, { images_copied: 1 });
+    }
+
+    // Create database table row. A reopened submission updates its existing row instead
     if (!submission.dataset_row_id) {
         const thumbnail = await getThumbnailUrl(env, submission, natId);
         const rowId = await insertDatasetRow(env, dataset, submission, metadata, natId, thumbnail);
         await updateSubmission(env, submission.id, { dataset_row_id: rowId });
+    } else if (submission.published_at) {
+        await updateDatasetRow(env, dataset, submission, natId, await getThumbnailUrl(env, submission, natId));
     }
 
-    // ^ Generate gallery manifest
+    // Generate gallery manifest
     if (submission.images_count > 0 && !submission.gallery_built) {
         if (!options.generateGalleryManifest) {
             throw new Error("generateGalleryManifest wasn't passed to processSubmissionQueue");
@@ -963,11 +1068,16 @@ async function getThumbnailUrl(env, submission, natId) {
 
     const prefix = `submissions/${submission.id}/images/`;
     const paths = [];
+    const etags = new Map();
     let cursor;
 
     do {
         const listing = await env.INCOMING.list({ prefix, cursor, limit: 1000 });
-        listing.objects.forEach(object => paths.push(object.key.slice(prefix.length)));
+        listing.objects.forEach(object => {
+            const path = object.key.slice(prefix.length);
+            paths.push(path);
+            etags.set(path, object.etag);
+        });
         cursor = listing.truncated ? listing.cursor : undefined;
     } while (cursor);
 
@@ -975,7 +1085,10 @@ async function getThumbnailUrl(env, submission, natId) {
     if (!chosen) return null;
     const siteOrigin = getSiteOrigin(env);
     const parts = [GALLERY_IMAGE_PREFIX.replace(/\/$/, ""), natId, galleryFolderName(submission), ...chosen.split("/")];
-    return `${siteOrigin}/files/${parts.map(part => encodeURIComponent(part)).join("/")}`;
+
+    // "?v=" changes when the image does to prevent a cached version of the thumbnail from being served
+    const version = String(etags.get(chosen) ?? "").replace(/"/g, "").slice(0, 8);
+    return `${siteOrigin}/files/${parts.map(part => encodeURIComponent(part)).join("/")}${version ? `?v=${version}` : ""}`;
 }
 
 // & Pick the thumbnail from a list of image paths. Images are sorted in page/record order
@@ -1091,6 +1204,7 @@ async function handleAdminRoutes(request, env, tables, url, options) {
     if (rest === "/retry" && method === "POST") return await retrySubmission(env, submission);
     if (rest === "/reject" && method === "POST") return await rejectSubmission(request, env, submission);
     if (rest === "/rename-nat-id" && method === "POST") return await startRename(request, env, tables, submission);
+    if (rest === "/reopen" && method === "POST") return await reopenSubmission(request, env, submission);
 
     return jsonResponse({ error: "Not found" }, 404);
 }
@@ -1205,10 +1319,18 @@ async function approveSubmission(request, env, tables, submission) {
     if (!check.ok) return jsonResponse({ error: check.error }, 400);
     await updateSubmission(env, submission.id, { zip_entries: JSON.stringify(check.entries) });
 
-    // Only columns the table has (never the ID column)
+    // A reopened submission whose old images were cleared needs new ones, or its gallery would be emptied
+    if (submission.published_at && !submission.images_count && body.allowNoImages !== true) {
+        return jsonResponse({
+            error: "No gallery images were uploaded since reopening. Upload them (finish-sample.mjs --zip), or approve with {\"allowNoImages\": true} to publish without a gallery"
+        }, 400);
+    }
+
+    // Only columns the table has (never the ID column). "Update_Reason" is also allowed for a reopened submission
     const overrides = {};
     for (const [column, value] of Object.entries(body.columns || {})) {
-        if (!config.columns.includes(column) || column === config.idField) {
+        const isUpdateReason = column === "Update_Reason" && submission.published_at;
+        if ((!config.columns.includes(column) && !isUpdateReason) || column === config.idField) {
             return jsonResponse({ error: `Unknown column for ${config.table}: ${column}` }, 400);
         }
         overrides[column] = value;
@@ -1236,8 +1358,9 @@ async function retrySubmission(env, submission) {
 
 // & Reject a submission and delete its uploaded files
 async function rejectSubmission(request, env, submission) {
-    if (submission.status === "published") {
-        return jsonResponse({ error: "Already published" }, 409);
+    // A reopened submission is still on the site, so its files can't be deleted
+    if (submission.status === "published" || submission.published_at) {
+        return jsonResponse({ error: "Already published. To change it, upload the fixes and approve it again" }, 409);
     }
 
     const body = await request.json().catch(() => ({}));

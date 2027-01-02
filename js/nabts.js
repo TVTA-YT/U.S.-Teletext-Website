@@ -1,5 +1,6 @@
 /*! nabts.js — NABTS (.t33) stream decoder and NAPLPS page renderer/animator for the browser.
- * JavaScript port of NABTS code from Decode-Orc (orc/plugins/stages/nabts_sink). Licence: GPL-3.0-or-later.
+ * JavaScript port of pages/nabts.py from AssunaYuuki's Teletext Rescue, itself a port of decode-orc
+ * (orc/plugins/stages/nabts_sink). Licence: GPL-3.0-or-later (inherited from decode-orc).
  * See https://github.com/decode-orc/decode-orc
  */
 ((globalScope, createLibrary) => {
@@ -99,6 +100,24 @@
     const DISPLAY_HEIGHT = 0.78125;   // X3.110 Table D1: the visible screen is the lower 0.78125 of the unit square
 
     // * * * Packets (CEA-516 §3) * * *
+    /**
+     * Whether a longitudinal check failed only where a recording that loses the end of each line fails it (decode-orc,
+     * fails_at_burst_end): in the last three bits of a one-byte suffix, the last bits the line carries, the suffix
+     * reading zeros from the first wrong one on, with every data byte passing its parity.
+     */
+    const BURST_END_BITS = 0xE0;
+    const failsAtBurstEnd = (block, dataLength, syndrome) => {
+        if (syndrome === 0 || dataLength + 1 !== block.length || (syndrome & ~BURST_END_BITS & 0xFF) !== 0) return false;
+        const firstWrong = syndrome & -syndrome, fromFirst = ~(firstWrong - 1) & 0xFF;
+        if ((block[block.length - 1] & fromFirst) !== 0) return false;
+        for (let i = 0; i < dataLength; i++) if (!ODD_PARITY[block[i]]) return false;
+        return true;
+    };
+    // A block that failed so is vouched for only on a recording that keeps losing line ends: on any other, two bits of a
+    // data byte read the wrong way round look the same. At least a fifth of the checked blocks, weighed over about the
+    // last 2,048, must bear the mark (KOIN 1990-03-30: 38 in 100 do, and only 35 in 100 pass outright)
+    const BURST_END_SHARE = 0.2, BURST_END_WINDOW = 2048;
+
     const decodePacket = (packetBytes) => {
         const packet = { valid: false };
         const prefixNibbles = [];
@@ -129,6 +148,7 @@
         // empty block)
         const data = packetBytes.slice(PREFIX_SIZE, PREFIX_SIZE + dataLength);
         packet.integrity = 'unchecked';
+        packet.burst_end_lost = false;
         if (packet.suffix === 1 || packet.suffix === 2) {
             const block = packetBytes.subarray(PREFIX_SIZE, PREFIX_SIZE + MAX_BLOCK);
             let checksum = 0;
@@ -143,6 +163,8 @@
                     packet.integrity = 'corrected';
                 } else packet.integrity = 'damaged';
             } else packet.integrity = 'damaged';
+            packet.burst_end_lost = failsAtBurstEnd(block, dataLength, syndrome);
+            if (packet.burst_end_lost && packet.integrity === 'damaged') packet.integrity = 'tail_lost';
         }
         packet.data = data;
         // The whole 28-byte block as received, so a group can re-read a block whose PS byte was misread
@@ -151,7 +173,8 @@
     };
 
     // * * * Data groups (§4) * * *
-    const GROUP_HEADER_SIZE = 8, MAX_FURTHER_PACKETS = 67, MAX_FURTHER_PACKETS_CLEAN = 127, MAX_OPEN_GROUPS = 32, LOOSE_RUN_MAX_GAP = 2, MAX_OPEN_LOOSE_RUNS = 8;
+    const GROUP_HEADER_SIZE = 8, MAX_FURTHER_PACKETS = 67, MAX_FURTHER_PACKETS_CLEAN = 127, MAX_OPEN_GROUPS = 32, LOOSE_RUN_MAX_GAP = 2, MAX_OPEN_LOOSE_RUNS = 8,
+        EMPTY_MIN_PACKETS = 20, EMPTY_RARE_FACTOR = 20;
 
     /** The nibble whose Hamming 8/4 codeword is nearest a byte (the preferred one where it ties for nearest). */
     const nearestNibble = (byte, preferred = -1) => {
@@ -166,7 +189,7 @@
     const decodeGroupHeader = (bytes, lowNibbleFirst = false) => {
         if (bytes.length < GROUP_HEADER_SIZE) return null;
         const nibbles = [];
-        let attested = true;
+        let attested = true, finalKnown = true;
         let guessed = 0;
         for (let i = 0; i < GROUP_HEADER_SIZE; i++) {
             nibbles.push(HAMMING_VALUE[bytes[i]]);
@@ -177,15 +200,16 @@
                 // header bytes past correction the header is taken as lost
                 if (++guessed > 2) return null;
                 nibbles[i] = nearestNibble(bytes[i], i === 0 ? 0 : -1);
+                if (i === 5 || i === 6) finalKnown = false;
             }
         }
         const byteFrom = (first, second) => (lowNibbleFirst ? (second << 4) | first : (first << 4) | second);
         if (guessed) {
             const further = byteFrom(nibbles[3], nibbles[4]), finalBytes = byteFrom(nibbles[5], nibbles[6]);
-            if (further > MAX_FURTHER_PACKETS || finalBytes > MAX_BLOCK) return null;
+            if (further > MAX_FURTHER_PACKETS || (finalKnown && finalBytes > MAX_BLOCK)) return null;
         }
         return {
-            attested, type_attested: !!HAMMING_CLEAN[bytes[0]], guessed,
+            attested, type_attested: !!HAMMING_CLEAN[bytes[0]], guessed, final_known: finalKnown,
             type: nibbles[0], ci: nibbles[1], rep: nibbles[2], further: byteFrom(nibbles[3], nibbles[4]),
             final_bytes: byteFrom(nibbles[5], nibbles[6]), routing: nibbles[7]
         };
@@ -217,6 +241,9 @@
             this.onLoose = null;
             this.teletextChannels = new Set();         // channels seen carrying type-0 groups as transmitted
             this.idleFillChannels = new Set();
+            this.burstEndShare = 0;                    // how much of late the recording has lost the ends of its lines
+            this.channelPackets = new Map();           // channel → { total, empty } packets
+            this.finalLengths = new Map();             // channel → Map(final block length → groups that gave it cleanly)
             this.clock = 0;
             this.stats = {
                 packets: 0, prefix_bad: 0, prefix_test_signal: 0, prefix_whole: 0, header_bad: 0, orphans: 0,
@@ -226,25 +253,36 @@
         }
 
         /** A block the suffix check vouches for: corrected, or clean with every byte passing parity (type 0). */
-        static _vouched(group, packet) {
+        _vouched(group, packet) {
             if (packet.integrity === 'corrected') return true;
+            if (packet.integrity === 'tail_lost') return this.burstEndShare >= BURST_END_SHARE;    // (its parity all passed)
             if (packet.integrity !== 'clean') return false;
             if (group.header.type !== 0) return true;
             return packet.data.every((byte) => ODD_PARITY[byte]);
         }
 
-        static _tallyIntegrity(group, packet) {
-            if (packet.integrity === 'damaged') group.damaged += 1;
+        _tallyIntegrity(group, packet) {
+            if (packet.integrity === 'damaged' || (packet.integrity === 'tail_lost' && !this._vouched(group, packet))) group.damaged += 1;
             else if (packet.integrity === 'unchecked' && packet.data.length > 0) group.unchecked += 1;
             // A clean longitudinal check with a byte failing parity: two wrong bits in one column
-            else if (packet.integrity === 'clean' && !GroupAssembler._vouched(group, packet)) group.damaged += 1;
+            else if (packet.integrity === 'clean' && !this._vouched(group, packet)) group.damaged += 1;
         }
 
         /** decode-orc PR #328: a block whose PS byte names another width than its group's is read at the group's width. */
         _atGroupWidth(group, packet) {
-            if (!packet.data.length || !group.nominalLength || packet.data.length === group.nominalLength) return packet;
+            if (!group.nominalLength || packet.data.length === group.nominalLength) return packet;
+            // JS-only: a PS byte naming no data at all is a misread one too, on a channel that hardly ever sends such a
+            // packet. Taken at its word, the block went missing with no hole left for it, and all after it moved up 27
+            // bytes (KWTV 1983-10-28: one copy of page 030 in 150, listed as an edition of its own)
+            if (!packet.data.length && (group.header.type !== 0 || !this._emptyIsRare(packet.channel))) return packet;
             this.stats.width_misreads += 1;
             return { ...packet, data: packet.block.slice(0, group.nominalLength), integrity: 'damaged' };
+        }
+
+        /** Whether next to none of a channel's packets name themselves empty (all suffix, as error-correction blocks are). */
+        _emptyIsRare(channel) {
+            const seen = this.channelPackets.get(channel);
+            return !!seen && seen.total >= EMPTY_MIN_PACKETS && seen.empty * EMPTY_RARE_FACTOR < seen.total;
         }
 
         _appendPacket(group, packet) {
@@ -252,7 +290,7 @@
             group.lastOffset = group.stream.length;
             group.lastLength = packet.data.length;
             // 0 lost, 1 arrived, 2 vouched for by the block's suffix check
-            const level = group.placeable ? (GroupAssembler._vouched(group, packet) ? 2 : 1) : 0;
+            const level = group.placeable ? (this._vouched(group, packet) ? 2 : 1) : 0;
             for (const byte of packet.data) {
                 group.stream.push(byte);
                 group.present.push(level);
@@ -317,6 +355,11 @@
             // page that drew the next page's opening over its text. Passed over, the gap is a hole the vote fills.
             if (packet.all_corrected) { this.stats.prefix_test_signal += 1; return; }
             if (packet.whole) this.stats.prefix_whole += 1;
+            if (packet.integrity !== 'unchecked') this.burstEndShare += ((packet.burst_end_lost ? 1 : 0) - this.burstEndShare) / BURST_END_WINDOW;
+            let seen = this.channelPackets.get(packet.channel);
+            if (!seen) this.channelPackets.set(packet.channel, seen = { total: 0, empty: 0 });
+            seen.total += 1;
+            if (!packet.data.length) seen.empty += 1;
             if (packet.sync) this._begin(packet); else this._extend(packet);
         }
 
@@ -341,6 +384,18 @@
             if (header.type !== 0 && !header.type_attested && this.teletextChannels.has(packet.channel)) {
                 header.type = 0;
                 this.stats.type_misreads += 1;
+            }
+            // The final block's length only trims the last block (§4.2.6): one that did not decode is read as the length the
+            // channel's clean headers usually give, or as a full block before any has come (decode-orc)
+            if (header.attested) {
+                if (!this.finalLengths.has(packet.channel)) this.finalLengths.set(packet.channel, new Map());
+                const lengths = this.finalLengths.get(packet.channel);
+                lengths.set(header.final_bytes, (lengths.get(header.final_bytes) || 0) + 1);
+            } else if (!header.final_known) {
+                let most = 0;
+                header.final_bytes = MAX_BLOCK;
+                for (const [length, count] of this.finalLengths.get(packet.channel) || []) if (count > most) { most = count; header.final_bytes = length; }
+                this.stats.final_lengths_assumed = (this.stats.final_lengths_assumed || 0) + 1;
             }
             this._endLoose(packet.channel);              // whatever ran loose on the channel ended before this group
             // CEA-516 caps a group at 67 further blocks, but some services sent longer ones (WBBM 1983-10-31: its
@@ -369,7 +424,7 @@
                 stream: [], present: [], nominalLength: packet.data.length, placeable: true, packetsSeen: 0,
                 lastOffset: 0, lastLength: 0, lost: 0, damaged: 0, unchecked: 0
             };
-            GroupAssembler._tallyIntegrity(group, packet);
+            this._tallyIntegrity(group, packet);
             this._appendPacket(group, packet);
             if (header.further === 0) { this._emit(packet.channel, group, 'complete'); return; }
             this.openGroups.set(packet.channel, group);
@@ -430,7 +485,7 @@
             group.lastIndex = (group.lastIndex + 1 + missing) % 16;
             group.lastLine = this.clock;
             const block = this._atGroupWidth(group, packet);
-            GroupAssembler._tallyIntegrity(group, block);
+            this._tallyIntegrity(group, block);
             this._appendPacket(group, block);
             group.packetsSeen += 1;
             if (group.packetsSeen >= group.header.further) {
@@ -457,7 +512,8 @@
             if (!this.onLoose || !packet.data.length || !this.teletextChannels.has(packet.channel)) return;
             const append = (open) => {
                 const { run } = open, width = run.block_bytes, atWidth = packet.data.length === width;
-                let vouched = atWidth && (packet.integrity === 'corrected' || packet.integrity === 'clean');
+                let vouched = atWidth && (packet.integrity === 'corrected' || packet.integrity === 'clean' ||
+                    (packet.integrity === 'tail_lost' && this.burstEndShare >= BURST_END_SHARE));
                 if (vouched && packet.integrity === 'clean') {
                     for (let i = 0; i < width; i++) if (!ODD_PARITY[packet.data[i]]) { vouched = false; break; }
                 }
@@ -1326,6 +1382,231 @@
     };
 
     /**
+     * JS-only: SO and SI read with bits 5 and 4 swapped are 0x16 and 0x17, which pass parity but are no NAPLPS control
+     * at all, so the shift is lost and the drawing code after it runs out as text (KWTV 1985-03-20's Playhouse Video
+     * ad: both copies read the SO before its background and its texture as 0x16, and the page came out black under
+     * lines of code). Each is put back where that leaves
+     * the grammar next to no worse off (code read as text breaks no rule, so it may find a flaw it couldn't see before).
+     */
+    const SHIFTS_MAX_SEVERE = 5;
+    const repairMisreadShifts = (data) => {
+        // All of them at once first: an SO and the SI after it are often misread together, and one alone looks no better
+        const at16 = [];
+        data.forEach((byte, at) => { if ((byte & 0x7F) === 0x16 || (byte & 0x7F) === 0x17) at16.push(at); });
+        if (at16.length > 1) {
+            const [severeBefore, problemsBefore] = grammarProblems(data), all = [...data];
+            for (const at of at16) all[at] = withOddParity((data[at] & 0x7F) ^ 0x18);
+            const [severe, problems] = grammarProblems(all);
+            if (severeBefore < SHIFTS_MAX_SEVERE && severe <= severeBefore && problems <= problemsBefore + at16.length) return all;
+        }
+        let best = data, bestSevere = -1, bestProblems = 0;
+        for (let at = 0; at < data.length; at++) {
+            const value = data[at] & 0x7F;
+            if (value !== 0x16 && value !== 0x17) continue;
+            if (bestSevere < 0) [bestSevere, bestProblems] = grammarProblems(data);
+            if (bestSevere >= SHIFTS_MAX_SEVERE) break;             // no page of NAPLPS (or none that can be judged)
+            const trial = [...best];
+            trial[at] = withOddParity(value ^ 0x18);
+            const [severe, problems] = grammarProblems(trial);
+            if (severe <= bestSevere && problems <= bestProblems + 1) { best = trial; bestSevere = severe; bestProblems = problems; }
+        }
+        return best;
+    };
+
+    /**
+     * JS-only: a run of drawing code drawn as text: an operand "O" misread as SI (0x4F as 0x8F, bits 7 and 6 swapped),
+     * an SO misread as another control or as "N", or an SO lost in a hole. The next shift is then an SI where an SO
+     * would be due. Read as drawing code, such a run is good code from end to end, which words never are: the shift
+     * is put right where the run's characters go and the grammar finds next to nothing wrong with it instead (KWTV
+     * 1985-03-20's Wherehouse charts: a screen of code over the list of titles).
+     */
+    const SPILL_MIN = 24, SPILL_TRIALS = 24, SPILL_PER_PROBLEM = 100, SPILL_PROBLEM_COST = 40;
+    const repairSpilledCode = (data, present) => {
+        let best = data, [bestSevere, bestProblems, , , bestCharacters] = grammarProblems(data), trials = 0;
+        const value = (at) => best[at] & 0x7F, lost = (at) => !!present && present.length > at && !present[at];
+        let textFrom = -1;                                          // where the text now being read began
+        for (let at = 0; at < best.length && trials < SPILL_TRIALS; at++) {
+            if (value(at) === 0x0E) { textFrom = -1; continue; }
+            if (value(at) === 0x1F) { textFrom = at; continue; }     // (NSR leaves the receiver reading text)
+            if (value(at) !== 0x0F && !(at === best.length - 1 && textFrom >= 0)) continue;
+            const from = textFrom, end = at;
+            textFrom = at;
+            if (from < 0 || end - from < SPILL_MIN) continue;
+            // Where the code may have begun: the SI itself, then each control, "N" or hole in the run
+            const starts = value(from) === 0x0F ? [[from, 0x4F]] : [];
+            for (let k = from + 1; k < end - SPILL_MIN && starts.length < 8; k++) {
+                if (lost(k) ? !lost(k + 1) : value(k) === 0x4E || (value(k) > 0 && value(k) < 0x20 && value(k) !== 0x0A && value(k) !== 0x0D)) starts.push([k, 0x0E]);
+            }
+            // The start that clears the most characters for the fewest problems: words come right before the code at times
+            let chosen = null;
+            for (const [k, meant] of starts) {
+                // Code holds commands and next to no spaces (a space is RESET there)
+                let received = 0, commands = 0, spaces = 0;
+                for (let at2 = k + 1; at2 < end; at2++) {
+                    if (lost(at2) || !value(at2)) continue;
+                    received++;
+                    if (value(at2) === 0x20) spaces++;
+                    else if (value(at2) > 0x20 && value(at2) < 0x40) commands++;
+                }
+                if (received < SPILL_MIN || commands * 20 < received || spaces > 1 + received / 100) continue;
+                if (++trials > SPILL_TRIALS) break;
+                const trial = [...best];
+                trial[k] = withOddParity(meant);
+                const [severe, problems, , , characters] = grammarProblems(trial);
+                if (severe > bestSevere || problems > bestProblems + Math.floor((end - k) / SPILL_PER_PROBLEM) ||
+                    bestCharacters - characters < (end - k) * 0.6) continue;
+                const worth = bestCharacters - characters - SPILL_PROBLEM_COST * problems;
+                if (!chosen || worth > chosen.worth) chosen = { trial, severe, problems, characters, worth };
+            }
+            if (chosen) ({ trial: best, severe: bestSevere, problems: bestProblems, characters: bestCharacters } = chosen);
+        }
+        return best;
+    };
+
+    /**
+     * JS-only: a byte of drawing code read with two neighboring bits swapped (01 for 10), which passes parity, in a
+     * passage the recording's other pages share: put right where three other pages or more hold the same bytes either
+     * side with the byte as the swap would have it, and none holds it as read here. Past the opening, which every
+     * page shares, only a byte read as a command, or that should be one: pages made from one template do differ in
+     * a color or a position, but not in that. Only for a record received a
+     * few times, whose own copies can't settle it.
+     */
+    const SHARED_REACH = 6, SHARED_MIN_PAGES = 3, SHARED_MAX_SEEN = 3, SHARED_OPENING = 32, WORDS_NEAR = /[\x0E\x0F]|  | .* /, HOLE_NEAR = /\x00\x00/;
+    const isOpcode = (byte) => (byte & 0x7F) >= 0x20 && (byte & 0x7F) <= 0x3F;
+    const repairFromSharedCode = (records) => {
+        const width = 2 * SHARED_REACH + 1;
+        const pages = records.filter((record) => record.data && record.data.length > width && isPresentation(record.type));
+        if (pages.length <= SHARED_MIN_PAGES || !pages.some((record) => record.seen <= SHARED_MAX_SEEN)) return;
+        // Matched on six bytes either side, or twelve on one side where another byte near by was misread too
+        const windows = [[SHARED_REACH, SHARED_REACH], [2 * SHARED_REACH, 0], [0, 2 * SHARED_REACH]];
+        const holders = new Map();
+        const plain = pages.map((record) => String.fromCharCode(...record.data.map((byte) => byte & 0x7F)));
+        for (const text of plain) {
+            const own = new Set();
+            for (let i = 0; i + width <= text.length; i++) own.add(text.substr(i, width));
+            for (const run of own) holders.set(run, (holders.get(run) || 0) + 1);
+        }
+        pages.forEach((record, index) => {
+            if (record.seen > SHARED_MAX_SEEN) return;
+            const text = plain[index];
+            let roles = null, fixed = null;
+            for (let at = 0; at < text.length; at++) {
+                if (record.present && record.present.length && !record.present[at]) continue;
+                const byte = record.data[at];
+                for (const [back, ahead] of windows) {
+                    if (at < back || at + ahead >= text.length || holders.get(text.substr(at - back, width)) > 1) continue;
+                    const before = text.substr(at - back, back), after = text.substr(at + 1, ahead);
+                    if (HOLE_NEAR.test(before + after)) continue;
+                    if (at >= SHARED_OPENING && WORDS_NEAR.test(before + after)) continue;
+                    let put = -1;
+                    for (let bit = 0; bit < 7 && put < 0; bit++) {
+                        if (((byte >> bit) & 1) === ((byte >> (bit + 1)) & 1)) continue;
+                        const swapped = byte ^ (3 << bit);
+                        if ((at >= SHARED_OPENING || back !== ahead) && !isOpcode(byte) && !isOpcode(swapped)) continue;
+                        if ((holders.get(before + String.fromCharCode(swapped & 0x7F) + after) || 0) >= SHARED_MIN_PAGES) put = swapped;
+                    }
+                    if (put < 0) continue;
+                    if (!roles) roles = readRoles(record.data);
+                    if (roles[at] === ROLE_TEXT) break;
+                    if (!fixed) fixed = [...record.data];
+                    fixed[at] = put;
+                    break;
+                }
+            }
+            if (fixed) record.data = fixed;
+        });
+    };
+
+    /**
+     * JS-only: two bytes of one packet misread in the same bits cancel out in its suffix check, so a copy can pass
+     * every check, be kept as intact, and hold both. Where another copy of the record, vouched for too, differs from
+     * it at just such a pair, the two readings are judged by the code of the recording's other pages: the one more
+     * of whose short runs they hold is taken (KWTV 1985-03-20's EVTV cassette: its intact copy read the RECTANGLE
+     * that paints the background as "Q", 0x51 for 0x31, and a color's 0x3C as 0x5C, and the page came out black).
+     */
+    const PAIR_REACH = 28, PAIR_RUN = 4, PAIR_MIN_LEAD = 2, PAIR_MAX_SEEN = 7;
+    const settleCancelledPairs = (records, entryOf) => {
+        const eligible = (record) => record.data && record.data.length && isPresentation(record.type) && !record.flags.caption;
+        let holders = null;
+        const plainRun = (data, from) => String.fromCharCode(...data.slice(from, from + PAIR_RUN).map((byte) => byte & 0x7F));
+        for (const record of records) {
+            const entry = entryOf.get(record);
+            if (!eligible(record) || !entry || !entry.kept_intact || entry.intactDisagree || !entry.spareCopies || record.seen > PAIR_MAX_SEEN) continue;
+            for (const [other, otherPresent] of entry.spareCopies) {
+                if (other.length !== record.data.length) continue;
+                const differing = [];
+                for (let at = 0; at < other.length; at++) if (other[at] !== record.data[at] && otherPresent[at] === 2) differing.push(at);
+                for (let k = 0; k + 1 < differing.length; k++) {
+                    const p = differing[k], q = differing[k + 1];
+                    if (q - p >= PAIR_REACH || (record.data[p] ^ other[p]) !== (record.data[q] ^ other[q])) continue;
+                    if (!holders) {
+                        holders = new Map();
+                        for (const page of records) {
+                            if (!eligible(page)) continue;
+                            const own = new Set();
+                            for (let at = 0; at + PAIR_RUN <= page.data.length; at++) own.add(plainRun(page.data, at));
+                            for (const run of own) holders.set(run, (holders.get(run) || 0) + 1);
+                        }
+                    }
+                    const trial = [...record.data];
+                    trial[p] = other[p]; trial[q] = other[q];
+                    // (a run of the record's own is held once by the record itself)
+                    const known = (data, self) => {
+                        let count = 0;
+                        for (const at of [p, q]) {
+                            for (let from = Math.max(0, at - PAIR_RUN + 1); from <= at && from + PAIR_RUN <= data.length; from++) {
+                                if ((holders.get(plainRun(data, from)) || 0) > self) count++;
+                            }
+                        }
+                        return count;
+                    };
+                    if (known(trial, 0) - known(record.data, 1) < PAIR_MIN_LEAD) continue;
+                    const [severeBefore, problemsBefore] = grammarProblems(record.data), [severe, problems] = grammarProblems(trial);
+                    if (severe > severeBefore || problems > problemsBefore) continue;
+                    record.data = trial;
+                    k++;
+                }
+            }
+        }
+    };
+
+    /**
+     * JS-only: a page opens by filling the screen: a point, one or two colors, and a RECTANGLE of the screen's size,
+     * which a recording's pages write in a handful of ways. Where a page holds none of them near its start but one
+     * with a single byte misread, that byte is put right (it is the page's whole background).
+     */
+    const BACKGROUND_WITHIN = 64, BACKGROUND_MIN_PAGES = 3, BACKGROUND_FORM = /\x0F\x0E\$[@-\x7F]{3}(?:<[@-\x7F]{1,4}){1,2}(?:#[@-\x7F])?(1[@-\x7F]{3}\$)/;
+    const repairBackgroundFill = (records) => {
+        const forms = new Map(), without = [];
+        for (const record of records) {
+            if (!record.data || record.data.length < BACKGROUND_WITHIN || !isPresentation(record.type) || record.flags.caption) continue;
+            const text = String.fromCharCode(...record.data.slice(0, BACKGROUND_WITHIN).map((byte) => byte & 0x7F));
+            const found = BACKGROUND_FORM.exec(text);
+            if (found) forms.set(found[1], (forms.get(found[1]) || 0) + 1);
+            else without.push([record, text]);
+        }
+        const usual = [...forms].filter(([, pages]) => pages >= BACKGROUND_MIN_PAGES).map(([form]) => form);
+        for (const [record, text] of without) {
+            if (usual.some((form) => text.includes(form))) continue;
+            const fixes = [];
+            for (const form of usual) {
+                for (let from = 0; from + form.length <= text.length; from++) {
+                    let at = -1, wrong = 0;
+                    for (let k = 0; k < form.length && wrong < 2; k++) if (text[from + k] !== form[k]) { wrong++; at = k; }
+                    if (wrong !== 1) continue;
+                    // The page must then open as the others do
+                    if (BACKGROUND_FORM.test(text.slice(0, from) + form + text.slice(from + form.length))) fixes.push([from + at, form.charCodeAt(at)]);
+                }
+            }
+            if (fixes.length !== 1) continue;
+            const [at, value] = fixes[0];
+            if (record.present && record.present.length && !record.present[at]) continue;
+            record.data = [...record.data];
+            record.data[at] = withOddParity(value);
+        }
+    };
+
+    /**
      * JS-only: a byte the whole recording tends to misread one way (WIVB's tape reads 0x58 as 0x28, LINE, again
      * and again) is put back where every copy of a record misread it alike: just before a grammar problem, a PDI
      * opcode the recording usually confuses with an operand byte is tried as that operand, and kept when it takes
@@ -2027,6 +2308,136 @@
     const TWIN_MAX_SEEN = 2, TWIN_RATIO = 4, TWIN_BLOCK = 28, TWIN_MIN_BLOCKS = 8, TWIN_BLOCK_AGREEMENT = 0.8,
         TWIN_ALL_BLOCKS = 0.75, NEAR_TWIN_MAX_SEEN = 16, NEAR_TWIN_RATIO = 8, NEAR_TWIN_TAIL = 8, NEAR_TWIN_RUN = 3,
         NEAR_TWIN_SHARE = 0.02, NEAR_TWIN_TEXT_SPAN = 500;
+    /**
+     * A version no copy brought whole, caught a few times while another version of the page was on the air before
+     * and after it, and that reads byte for byte as that version once its gaps are filled, is that version with its
+     * header misread (WKYC 1983-10-28: P004 and P018 "v7", two partial copies each between 21 and 25 copies of
+     * v0). foldMisreadVersions cannot tell it while its copies are half lost; by the end its bytes say it.
+     */
+    const MISREAD_VERSION_LATE_MAX_SEEN = 3, MISREAD_VERSION_LATE_RATIO = 8, MISREAD_VERSION_LATE_MIN_MAIN = 12,
+        MISREAD_VERSION_LATE_AGREEMENT = 0.96;
+    const MISREAD_VERSION_FAR_RATIO = 20, MISREAD_VERSION_FAR_BLOCKS = 0.5, MOVED_MAX_PACKETS = 16;
+    /** Share of a record's blocks (a packet's length, three quarters received) found in another, in place or moved by whole packets. */
+    const blocksFoundMoved = (rare, main) => {
+        const usable = (record, i) => !(record.present && record.present.length) || !!record.present[i];
+        const slips = [0];
+        for (let k = 1; k <= MOVED_MAX_PACKETS; k++) slips.push(27 * k, -27 * k, 28 * k, -28 * k);
+        let judged = 0, found = 0;
+        for (let b = 0; b < rare.data.length; b += 27) {
+            const end = Math.min(b + 27, rare.data.length);
+            let held = 0;
+            for (let i = b; i < end; i++) if (usable(rare, i)) held++;
+            if (held < 20) continue;
+            judged++;
+            for (const slip of slips) {
+                let seen = 0, agreed = 0;
+                for (let i = b; i < end; i++) {
+                    const j = i + slip;
+                    if (!usable(rare, i) || j < 0 || j >= main.data.length || !usable(main, j)) continue;
+                    seen++;
+                    if ((rare.data[i] & 0x7F) === (main.data[j] & 0x7F)) agreed++;
+                }
+                if (seen >= 20 && agreed >= seen * 0.9) { found++; break; }
+            }
+        }
+        return judged >= 4 ? found / judged : 0;
+    };
+    const dropMisreadVersions = (records) => {
+        const byName = new Map();
+        for (const record of records) {
+            if (!record.data || !record.data.length || record.message || record.identity_lost || !isPresentation(record.type)) continue;
+            const key = `${record.channel},${record.address},${record.edition || 1}`;
+            if (!byName.has(key)) byName.set(key, []);
+            byName.get(key).push(record);
+        }
+        const dropped = new Set();
+        for (const list of byName.values()) {
+            if (list.length < 2) continue;
+            for (const rare of list) {
+                if (rare.intact_n || (rare.seen || 0) > MISREAD_VERSION_LATE_MAX_SEEN) continue;
+                const main = list.find((other) => other !== rare && other.version !== rare.version && !dropped.has(other) &&
+                    other.seen >= Math.max(MISREAD_VERSION_LATE_MIN_MAIN, MISREAD_VERSION_LATE_RATIO * (rare.seen || 1)) &&
+                    rare.first >= other.first && rare.last <= other.last &&
+                    Math.abs(other.data.length - rare.data.length) <= other.data.length * 0.02);
+                if (!main) continue;
+                let judged = 0, agreed = 0;
+                for (let i = 0; i < Math.min(rare.data.length, main.data.length); i++) {
+                    if (rare.present && rare.present.length && !rare.present[i]) continue;
+                    judged++;
+                    if ((rare.data[i] & 0x7F) === (main.data[i] & 0x7F)) agreed++;
+                }
+                if (judged >= IDENTITY_MIN_JUDGED && agreed >= judged * MISREAD_VERSION_LATE_AGREEMENT) { dropped.add(rare); continue; }
+                // Far rarer still, its packets may sit in other places than the page's (KWTV 1983-10-28 P012 "v14": three
+                // copies against 170 of v2, eleven packets lost and the rest set sixteen late): then most of its blocks
+                // of a packet's length are found in that version, moved by whole packets
+                if (main.seen >= MISREAD_VERSION_FAR_RATIO * (rare.seen || 1) &&
+                    blocksFoundMoved(rare, main) >= MISREAD_VERSION_FAR_BLOCKS) dropped.add(rare);
+            }
+        }
+        return dropped.size ? records.filter((record) => !dropped.has(record)) : records;
+    };
+
+    /**
+     * A second edition that is only copies of the first, received worse: its bytes are the first edition's, in place
+     * or moved by whole packets (WBBM 1990-04-28 P056 "e2": nine copies whose first eight packets were lost and the
+     * rest placed eight packets late; WCCO 1989-05-06 P4701 "e2": two copies that lost the last packet). Contents are
+     * told apart while copies come in, half lost; by the end the vote shows which edition is the page itself.
+     */
+    const EDITION_COPY_AGREEMENT = 0.9, EDITION_COPY_RATIO = 2, EDITION_COPY_MAX_PACKETS = 16,
+        EDITION_COPY_FEW_SEEN = 2, EDITION_COPY_FEW_RATIO = 3, EDITION_COPY_FEW_AGREEMENT = 0.78;
+    const dropCopiesOfEditions = (records) => {
+        const byPage = new Map();
+        for (const record of records) {
+            if (!record.data || !record.data.length || record.message || record.identity_lost || !isPresentation(record.type)) continue;
+            const key = `${record.channel},${record.address},${record.version}`;
+            if (!byPage.has(key)) byPage.set(key, []);
+            byPage.get(key).push(record);
+        }
+        const usable = (record, i) => !(record.present && record.present.length) || !!record.present[i];
+        const agreementAt = (rare, main, slip) => {
+            let judged = 0, agreed = 0;
+            for (let i = 0; i < rare.data.length; i++) {
+                const j = i + slip;
+                if (j < 0 || j >= main.data.length || !usable(rare, i) || !usable(main, j)) continue;
+                judged++;
+                if ((rare.data[i] & 0x7F) === (main.data[j] & 0x7F)) agreed++;
+            }
+            return [judged, agreed];
+        };
+        const dropped = new Set(), renumber = [];
+        for (const list of byPage.values()) {
+            if (list.length < 2) continue;
+            const main = list.reduce((a, b) => ((b.seen || 0) > (a.seen || 0) ||
+                ((b.seen || 0) === (a.seen || 0) && (b.intact_n || 0) > (a.intact_n || 0)) ? b : a));
+            let any = false;
+            for (const rare of list) {
+                if (rare === main || (rare.seen || 0) * EDITION_COPY_RATIO > (main.seen || 0) ||
+                    (rare.intact_n || 0) > (main.intact_n || 0)) continue;
+                let held = 0;
+                for (let i = 0; i < rare.data.length; i++) if (usable(rare, i)) held++;
+                const slips = [0];
+                for (let k = 1; k <= EDITION_COPY_MAX_PACKETS; k++) slips.push(27 * k, -27 * k, 28 * k, -28 * k);
+                for (const slip of slips) {
+                    const [judged, agreed] = agreementAt(rare, main, slip);
+                    // a few copies, none whole, half lost (NAT_6615596 P053 v5 "e2": two copies, 675 bytes never received)
+                    const bar = (rare.seen || 0) <= EDITION_COPY_FEW_SEEN && !rare.intact_n &&
+                        (main.seen || 0) >= EDITION_COPY_FEW_RATIO * (rare.seen || 1) ? EDITION_COPY_FEW_AGREEMENT : EDITION_COPY_AGREEMENT;
+                    if (judged >= Math.max(IDENTITY_MIN_JUDGED, held / 2) && agreed >= judged * bar) {
+                        dropped.add(rare); any = true;
+                        break;
+                    }
+                }
+            }
+            if (any) renumber.push(list);
+        }
+        if (!dropped.size) return records;
+        for (const list of renumber) {
+            const left = list.filter((record) => !dropped.has(record)).sort((a, b) => (a.edition || 1) - (b.edition || 1));
+            left.forEach((record, k) => { record.edition = k + 1; record.editions = left.length; });
+        }
+        return records.filter((record) => !dropped.has(record));
+    };
+
     const settleByWellReceivedTwin = (records, entryOf) => {
         const seven = (bytes) => Array.from(bytes, (byte) => byte & 0x7F);
         const candidates = records.filter((record) => record.data && record.data.length && isPresentation(record.type) && !record.identity_lost);
@@ -2825,6 +3236,7 @@
 
     const FLAG_TALLY = [...FLAGS_VOTED];
 
+    const LONG_SERIES_BYTES = 16384;
     class Catalog {
         constructor() {
             this.entries = new Map();          // `${channel},${address},${version},${content}` → entry
@@ -2868,6 +3280,13 @@
             entry.kept_whole = entry.kept_rank >= 1;       // complete and intact: as long as its record
         }
 
+        /** The most bytes any of an entry's readings holds (its representative or a copy). */
+        static heldUsable(entry) {
+            let most = entry.representative ? usableCount(entry.representative) : 0;
+            for (const copy of entry.copies) if (most < OUTLIER_MIN_JUDGED * 4) most = Math.max(most, usableCount(copy));
+            return most;
+        }
+
         /** Which content held under the message's identity it carries, or the next number for a new one. */
         contentOf(message) {
             const contents = this.identities.get(Catalog.identityKey(message)) || [];
@@ -2878,16 +3297,34 @@
             }
             let next = 0, best = null, bestAgreement = null;
             const copy = [message.data, message.present], copyWhole = message.complete && message.intact;
+            // A content that shares too few bytes with the copy to judge it agrees with anything: a content judged is
+            // taken before it, and a near-empty content (no reading of it holds 64 bytes) never takes a copy that
+            // carries enough to be judged
+            // (KWTV 1985-03-20: a "content" of near-empty copies under 000500000 v7 drew in copies of a dozen other
+            // pages, the Wherehouse's Top 10 Video Sales among them, each agreeing perfectly with its nine bytes)
+            const judged = ([compared]) => compared >= OUTLIER_MIN_JUDGED;
+            const copyJudgeable = usableCount(copy) >= OUTLIER_MIN_JUDGED * 4;
             for (const content of contents) {
                 next = Math.max(next, content + 1);
                 if (!message.aligned) { if (best === null) best = content; continue; }
                 const entry = this.entries.get(`${Catalog.identityKey(message)},${content}`);
                 let agreement = sameContent(entry.representative, entry.kept_whole, copy, copyWhole);
-                for (let held = 0; !agreement && held < entry.copies.length; held++) {
-                    agreement = sameContent(entry.copies[held], false, copy, false);
+                for (let held = 0; (!agreement || !judged(agreement)) && held < entry.copies.length; held++) {
+                    const other = sameContent(entry.copies[held], false, copy, false);
+                    if (other && (!agreement || (judged(other) && !judged(agreement)))) agreement = other;
                 }
                 if (!agreement) continue;
-                if (best === null || bestAgreement === null || agreesBetter(agreement, bestAgreement)) { best = content; bestAgreement = agreement; }
+                if (!judged(agreement) && copyJudgeable) continue;
+                if (best === null || bestAgreement === null || (judged(agreement) && !judged(bestAgreement)) ||
+                    (judged(agreement) === judged(bestAgreement) && agreesBetter(agreement, bestAgreement))) { best = content; bestAgreement = agreement; }
+            }
+            // A long series that lost a tenth of itself or more (whole groups of it) can't be told from the copies of it
+            // held: it is one more of them, as a copy out of step is, and not a content of its own (KCTV 1985-08-25
+            // received its 46,000-byte record 26 times, no two with the same groups missing)
+            if (best === null && contents.length && message.data.length >= LONG_SERIES_BYTES) {
+                let lost = 0;
+                for (const level of message.present) if (!level) lost++;
+                if (lost * 10 >= message.data.length) { message.aligned = false; return contents[0]; }
             }
             return best === null ? next : best;
         }
@@ -3614,6 +4051,8 @@
                 record.purpose = reservedPurpose(entry.channel, entry.address);
                 return record;
             });
+            // (before the repairs below, which would work round the misread bytes)
+            settleCancelledPairs(built, entryOf);
             // JS-only: the misreadings this recording makes again and again (the pairs its contested bytes split
             // between) are tried where every copy misread a byte alike, and the grammar left a problem just after it
             const partners = new Map();
@@ -3788,8 +4227,12 @@
             settleSystematicMisreads(built);
             settleByCredibleCopies(built, entryOf);
             settleByWellReceivedTwin(built, entryOf);
+            for (const record of built) if (record.data && isPresentation(record.type)) record.data = repairSpilledCode(repairMisreadShifts(record.data), record.present);
+            settleCancelledPairs(built, entryOf);                  // (again, now that the code around is put right)
+            repairFromSharedCode(built);
+            repairBackgroundFill(built);
             for (const record of built) if (record.data && isPresentation(record.type)) record.data = repairColorSelects(record.data);
-            return built;
+            return dropCopiesOfEditions(dropMisreadVersions(built));
         }
     }
 
@@ -7627,21 +8070,166 @@
         return output.join('').split('\n').map((line) => line.replace(/\s+$/, '')).join('\n');
     };
 
+    // * * * Captions (CEA-516 §7.3.10, decode-orc's nabts_caption_stream) * * *
+    /**
+     * Every caption a recording carried, in the order sent. Captions go out as records at one address whose version steps
+     * on with each new caption, and there are sixteen versions: over a recording each is used again and again for captions
+     * that share nothing but the number (CBS 1985-12-09 sent 1,750 under sixteen), so the catalog, which keys a record by
+     * its version, holds only the last sixteen or a blend of them. Here a caption is a run of arrivals at one channel and
+     * address under one version; only the copies of a run are voted together, and it is dated by the run's first packet.
+     */
+    const MAX_CAPTIONS = 16384, MAX_CAPTION_COPIES = 16, MAX_OPEN_CAPTIONS = 16;
+    class CaptionStream {
+        constructor() { this.closed = []; this.open = new Map(); this.addresses = new Set(); this.sequence = 0; this.dropped = 0; }
+
+        /** A flag byte is Hamming 8/4 and a burst can set a bit silently, so a corrected header is believed only where the rest of it agrees. */
+        accepts(message) {
+            if (!isPresentation(message.type)) return false;
+            const noncyclic = message.type === 1, known = this.addresses.has(`${message.channel},${message.address}`);
+            if (message.flags.caption) return message.attested || noncyclic || known;
+            return noncyclic && !message.attested && known;      // a caption whose flag was misread as clear
+        }
+
+        add(message) {
+            if (!this.accepts(message)) return;
+            const key = `${message.channel},${message.address}`;
+            this.addresses.add(key);
+            let run = this.open.get(key);
+            if (!run || run.version !== message.version) {
+                if (run) this._close(key);
+                else if (this.open.size >= MAX_OPEN_CAPTIONS) {
+                    this._close([...this.open].reduce((a, b) => (b[1].sequence < a[1].sequence ? b : a))[0]);
+                }
+                run = {
+                    version: message.version, sequence: this.sequence++, first: message.clock, last: message.clock,
+                    best: message, bestIntact: message.complete && message.intact, copies: [], seen: 0, intact_n: 0, attested_n: 0, header_attested_n: 0
+                };
+                this.open.set(key, run);
+            }
+            const intact = message.complete && message.intact;
+            if (run.best !== message && ((intact && !run.bestIntact) || (intact === run.bestIntact && message.data.length > run.best.data.length))) {
+                run.best = message; run.bestIntact = intact;
+            }
+            if (message.aligned && run.copies.length < MAX_CAPTION_COPIES) run.copies.push([message.data, message.present]);
+            run.last = message.clock;
+            run.seen++;
+            if (intact) run.intact_n++;
+            if (message.attested) run.attested_n++;
+            if (message.header_attested) run.header_attested_n++;
+        }
+
+        _close(key) {
+            const run = this.open.get(key), { best } = run;
+            this.open.delete(key);
+            if (this.closed.length >= MAX_CAPTIONS) { this.dropped++; return; }
+            const voted = !run.bestIntact && run.copies.length > 0, [data, present] = voted ? voteRecord(run.copies) : [best.data, best.present];
+            this.closed.push({
+                channel: best.channel, address: best.address, long_form: best.long_form,
+                addr_text: best.long_form ? toHex(best.address, 9) : addressText(best.address),
+                version: run.version, content: 0, edition: 1, editions: 1, type: best.type, records: best.records, complete: best.complete,
+                more_address: null, flags: { ...Object.fromEntries(FLAGS_VOTED.map((name) => [name, !!best.flags[name]])), caption: true },
+                data, present, first: run.first, last: run.last, seen: run.seen, intact_n: run.intact_n, attested_n: run.attested_n,
+                header_attested_n: run.header_attested_n, copies_voted: voted ? run.copies.length : 0, unconfirmed: false, purpose: '',
+                sequence: run.sequence
+            });
+        }
+
+        /** The captions, oldest first, numbered from 1. */
+        captions() {
+            for (const key of [...this.open.keys()]) this._close(key);
+            this.closed.sort((a, b) => a.sequence - b.sequence);
+            return this.closed.map(({ sequence, ...caption }, index) => ({ ...caption, number: index + 1 }));
+        }
+    }
+
+    /**
+     * Draw captions, each by itself over transparent black as §5.2.7.3 presets the screen, giving every one a `page`
+     * and its `text`. They are kept out of interpret(), whose page chains they are no part of.
+     */
+    const interpretCaptions = (captions, grid = [256, 200], { font = null, pace = 'off', support = null } = {}) => {
+        const interpreter = new Interpreter(grid, { font, pace });
+        for (const caption of captions) {
+            interpreter.resetDecoder();
+            if (support && caption.flags.support_needed) interpreter.run(support);
+            interpreter.applyCaptionState();
+            caption.page = interpreter.run(caption.data);
+            caption.text = pageText(caption.page);
+        }
+        return captions;
+    };
+
     // * * * Whole stream * * *
     const isPresentation = (recordType) => recordType === 0 || recordType === 1 || recordType === 3;
 
     /** A .t33 file → the record catalog and a summary. */
-    const CONTINUITY_LOOKAHEAD = 8;
+    const CONTINUITY_LOOKAHEAD = 128;
     /** The next data packet on `channel` among the packets after this one, or null. */
     const nextOnChannel = (queue, channel) => {
         for (const packet of queue) if (packet.valid && packet.channel === channel) return packet.sync ? null : packet;
         return null;
+    };
+    /**
+     * How many packets were lost before this one, by the likeliest account of it and the channel's next few together:
+     * each gap costs as many packets as it takes for lost, and each index byte the bits it is off from the index its
+     * place asks for. A misread index alone reads as a jump, and the good index after it as another of nearly 16
+     * packets (KWTV 1985-03-20: header 14, then 0 0 1 2, the first 0 a misread 15), which moved the rest of the page
+     * 432 bytes down. Returns the packet's index, or -1 where no account is clearly the best.
+     */
+    const RUN_PACKETS = 7, GAP_COST = 2.0, LOST_COST = 0.5, BIT_COST = 1.0, MISREAD_MOST = 5.0, RUN_MARGIN = 0.5, RUN_GAIN = 5;
+    const likeliestIndex = (packet, queue, group) => {
+        const run = [packet];
+        let toCome = 1;                                          // the group's packets that did arrive, from this one on
+        for (const next of queue) {
+            if (!next.valid || next.channel !== packet.channel) continue;
+            if (next.sync) break;
+            toCome++;
+            if (run.length < RUN_PACKETS) run.push(next);
+        }
+        const room = group.header.further - group.packetsSeen;    // packets the group has yet to come, this one among them
+        if (run.length < 3 || room < 1) return -1;
+        const misread = (byte, index) => Math.min(MISREAD_MOST, BIT_COST * countSetBits(byte ^ HAMMING_CODEWORDS[index % 16]));
+        const gapCost = (gap) => (gap ? GAP_COST + LOST_COST * gap : 0);
+        const places = Math.min(room, 16 + run.length);
+        // least[p]: the cheapest account of the packets from k on, the k-th being p places after the group's last
+        let least = null;
+        for (let k = run.length - 1; k >= 0; k--) {
+            const now = new Array(places + 1).fill(Infinity);
+            for (let place = k + 1; place <= places; place++) {
+                let rest = 0;
+                if (least) {
+                    rest = place === places ? 0 : Infinity;    // (past the group's end the rest are another's)
+                    if (place === places) rest = MISREAD_MOST * (run.length - 1 - k);
+                    for (let next = place + 1; next <= places; next++) rest = Math.min(rest, least[next] + gapCost(next - place - 1));
+                }
+                now[place] = misread(run[k].ci_byte, group.lastIndex + place) + rest;
+            }
+            least = now;
+        }
+        let best = -1, bestCost = Infinity, secondCost = Infinity;
+        for (let place = 1; place <= Math.min(places, 16); place++) {
+            const cost = least[place] + gapCost(place - 1);
+            if (cost < bestCost) { secondCost = bestCost; bestCost = cost; best = place; }
+            else if (cost < secondCost) secondCost = cost;
+        }
+        // The indexes as read, taken at their word: believed where the group has room for all they say was lost, as a
+        // recording that loses long stretches (KCTV 1985-08-25) does lose 16 packets on end
+        let asRead = 0, lost = 0, last = group.lastIndex;
+        for (const next of run) { const gap = pythonMod(next.ci - last - 1, 16); asRead += gapCost(gap); lost += gap; last = next.ci; }
+        if (true && lost <= room - toCome) return -1;
+        return asRead - bestCost >= RUN_GAIN && secondCost - bestCost >= RUN_MARGIN ? (group.lastIndex + best) % 16 : -1;
     };
     const correctContinuity = (packet, queue, assembler) => {
         if (!packet.valid || packet.sync) return;
         const open = assembler.openGroups.get(packet.channel);
         if (open) {
             const expected = (open.lastIndex + 1) % 16;
+            const likeliest = packet.attested || packet.ci === expected ? likeliestIndex(packet, queue, open) : -1;
+            if (likeliest >= 0 && likeliest !== packet.ci) {
+                packet.ci = likeliest;
+                packet.ci_byte = HAMMING_CODEWORDS[likeliest];
+                assembler.stats.ci_misreads = (assembler.stats.ci_misreads || 0) + 1;
+                return;
+            }
             if (packet.ci === expected) return;
             const next = nextOnChannel(queue, packet.channel), after = next && nextOnChannel(queue.slice(queue.indexOf(next) + 1), packet.channel);
             // ... when its channel number was read cleanly (a packet out of step with a damaged channel number is as
@@ -7672,7 +8260,7 @@
         }
     };
 
-    const catalogStream = (bytes, packetCount, lowNibbleFirst, catalog, onProgress, salvage = null) => {
+    const catalogStream = (bytes, packetCount, lowNibbleFirst, catalog, onProgress, salvage = null, captionStream = null) => {
         const messages = [];
         const recordAssembler = new RecordAssembler((message) => messages.push(message));
         const groupAssembler = new GroupAssembler((group) => recordAssembler.add(group), false, lowNibbleFirst);
@@ -7691,14 +8279,14 @@
             correctContinuity(packet, queue, groupAssembler);
             groupAssembler.add(packet);
             if (messages.length) {
-                for (const message of messages) catalog.merge(message);
+                for (const message of messages) { catalog.merge(message); if (captionStream) captionStream.add(message); }
                 messages.length = 0;
             }
             if (onProgress && i % 20000 === 0) onProgress(i, packetCount);
         }
         groupAssembler.flush();
         recordAssembler.flush();
-        for (const message of messages) catalog.merge(message);
+        for (const message of messages) { catalog.merge(message); if (captionStream) captionStream.add(message); }
         return { groupAssembler, recordAssembler };
     };
 
@@ -7710,7 +8298,7 @@
      * a record of plain text (MSG0474), shown as a terminal shows it. Groups carrying other data (CBS's encoded files
      * between the messages) are passed over.
      */
-    const FOREIGN_MAX_BYTES = 16 << 20, MESSAGE_ADDRESS_BASE = 2 ** 41, MESSAGE_MIN_TEXT = 40;
+    const FOREIGN_MAX_BYTES = 16 << 20, MESSAGE_ADDRESS_BASE = 2 ** 41, MESSAGE_MIN_TEXT = 40, MESSAGE_EDITION_STRIDE = 10000;
     const HAMMING_BYTES = new Set([0x15, 0x02, 0x49, 0x5E, 0x64, 0x73, 0x38, 0x2F, 0xD0, 0xC7, 0x8C, 0x9B, 0xA1, 0xB6, 0xFD, 0xEA]);
     const findWireMessages = (groups) => {
         const streams = new Map();
@@ -7768,12 +8356,17 @@
                     .replace(/[^\r\n\x20-\x7E]/g, '').replace(/^[\^]/, '');
                 if (cleaned.replace(/\s/g, '').length < MESSAGE_MIN_TEXT) continue;
                 const slug = (heading.match(/\b(BC-[^\s,]+)/) || [])[1] || '';
-                const when = (heading.match(/(\d\d-\d\d \d{4})\s*$/m) || [])[1] || '';
+                // (CBS Newsnet 1989 leaves the heading's time at "00-00 0000": its own line under the heading has it)
+                const when = (heading.match(/(\d\d-\d\d \d{4})\s*$/m) || []).filter((text) => !/^00-00/.test(text))[1] ||
+                    (cleaned.match(/\b(\d\d?\/\d\d?\/\d\d \d\d?:\d\d)\b/) || [])[1] || '';
                 const complete = !!ended && !body.includes('\x7F') && !body.includes('\x00');
-                const previous = found.get(number);
+                // CBS Newsnet 1989 numbers every message v0001: a message is its number and its slug (BC-KDW31TXT), a
+                // copy sent again the same message
+                const key = `${list[0].channel},${number},${slug}`;
+                const previous = found.get(key);
                 if (previous && (previous.message.complete || !complete)) continue;
                 const data = [...cleaned].map((character) => character.charCodeAt(0));
-                found.set(number, {
+                found.set(key, {
                     channel: list[0].channel, address: MESSAGE_ADDRESS_BASE + Number(number), addr_text: `MSG${number}`,
                     long_form: true, version: 0, content: 0, edition: 1, editions: 1, type: 0, records: 1, complete,
                     more_address: null, flags: Object.fromEntries(FLAGS_VOTED.map((name) => [name, false])),
@@ -7889,16 +8482,32 @@
                 });
             }
         }
-        return [...found.values()].sort((a, b) => a.channel - b.channel || a.address - b.address);
+        // Messages that share a number are told apart as editions, in the order they were sent
+        const records = [...found.values()].sort((a, b) => a.channel - b.channel || a.address - b.address || a.first - b.first);
+        const sharing = new Map();
+        for (const record of records) {
+            const key = `${record.channel},${record.address}`;
+            if (!sharing.has(key)) sharing.set(key, []);
+            sharing.get(key).push(record);
+        }
+        for (const list of sharing.values()) {
+            if (list.length < 2) continue;
+            list.forEach((record, k) => {
+                record.edition = k + 1; record.editions = list.length;
+                record.address += k * MESSAGE_EDITION_STRIDE;
+            });
+        }
+        return records;
     };
 
-    const readT33 = (input, onProgress) => {
+    const readT33 = (input, onProgress, { references = [] } = {}) => {
+        if (typeof onProgress === 'object' && onProgress !== null) return readT33(input, null, onProgress);
         const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
         const packetCount = Math.floor(bytes.length / PACKET_SIZE);
         const lowNibbleFirst = detectHeaderNibbleOrder(bytes, packetCount);
         const catalog = new Catalog();
-        const salvage = new Salvage();
-        const { groupAssembler, recordAssembler } = catalogStream(bytes, packetCount, lowNibbleFirst, catalog, onProgress, salvage);
+        const salvage = new Salvage(), captionStream = new CaptionStream();
+        const { groupAssembler, recordAssembler } = catalogStream(bytes, packetCount, lowNibbleFirst, catalog, onProgress, salvage, captionStream);
         const reconciled = catalog.reconcile();
         // decode-orc PR #328: a stream where under a tenth of the packets arrived with a whole prefix is another
         // signal read as NABTS (every NABTS recording measured has at least 72 %), and nothing is listed
@@ -7908,16 +8517,111 @@
         const messages = notNabts ? [] : findWireMessages(recordAssembler.foreignGroups);
         for (const message of messages) records.push(message);
         for (const record of records) delete record.thin_copies;
+        // Other recordings of the same service, given as { label, bytes } (or bytes), fill the pages this one caught badly
+        const filled = references.length ? fillFromReferences(records, references.map((reference, index) => {
+            const { label = `reference ${index + 1}`, bytes: referenceBytes = reference } = reference instanceof Uint8Array || reference instanceof ArrayBuffer ? {} : reference;
+            return { label, records: readT33(referenceBytes).records };
+        })) : 0;
+        const captions = notNabts ? [] : captionStream.captions();
         return {
             records,
+            captions,                                  // every caption sent, in order (records keeps one a version)
             summary: {
+                captions: captions.length,
                 packets: packetCount, header_nibble_order: lowNibbleFirst ? 'low first' : 'high first',
                 groups: groupAssembler.stats, records: recordAssembler.stats,
                 foreign: recordAssembler.foreign, identities_folded: reconciled.folded, identities_dropped: reconciled.dropped,
                 identities_kept: reconciled.kept, identities_misaddressed: reconciled.misaddressed,
-                pages_with_contents: [...catalog.identities.values()].filter((contents) => contents.length > 1).length, cataloged: records.length, not_nabts: notNabts, salvage: salvaged, messages: messages.length
+                pages_with_contents: [...catalog.identities.values()].filter((contents) => contents.length > 1).length, cataloged: records.length, not_nabts: notNabts, salvage: salvaged, messages: messages.length, filled_from_references: filled
             }
         };
+    };
+
+    // ---------------------------------------------------------------------------
+    // Pages filled from other recordings of the same service
+    // ---------------------------------------------------------------------------
+    /**
+     * A page a recording caught once or twice, or with packets lost, takes the bytes of the same page as another
+     * recording received it better. CBS sent its 1985 ad and feature series (000500000, 000500100) as one carousel to
+     * every station, about sixty pages on one page number with the version counting round, so a recording catches each
+     * page once or twice; KWTV 1985-03-20 caught none of them whole, while WCBS 1985-03-23 and KLFY 1985-03-24 have
+     * most of them whole, under other version numbers. The other page must be the same page: same channel, address
+     * and length, nine in ten of its bytes the same, in place or moved by whole packets.
+     */
+    const REFERENCE_MAX_SEEN = 2, REFERENCE_AGREEMENT = 0.9, REFERENCE_SINGLE_AGREEMENT = 0.85, REFERENCE_MOVED_PACKETS = 16;
+    const lostCount = (record) => (record.present && record.present.length ? record.present.filter((value) => !value).length : 0);
+    const referenceAgreement = (target, other) => {
+        const usable = (record, i) => !(record.present && record.present.length) || !!record.present[i];
+        let judged = 0, agreed = 0;
+        for (let i = 0; i < target.data.length; i++) {
+            if (!usable(target, i) || !usable(other, i)) continue;
+            judged++;
+            if ((target.data[i] & 0x7F) === (other.data[i] & 0x7F)) agreed++;
+        }
+        const inPlace = judged >= IDENTITY_MIN_JUDGED ? agreed / judged : 0;
+        if (inPlace >= REFERENCE_AGREEMENT) return inPlace;
+        // Blocks a packet long, moved by whole packets (packets set in the wrong places)
+        const slips = [0];
+        for (let k = 1; k <= REFERENCE_MOVED_PACKETS; k++) slips.push(27 * k, -27 * k, 28 * k, -28 * k);
+        let blocks = 0, found = 0;
+        for (let b = 0; b < target.data.length; b += 27) {
+            const end = Math.min(b + 27, target.data.length);
+            let held = 0;
+            for (let i = b; i < end; i++) if (usable(target, i)) held++;
+            if (held < 20) continue;
+            blocks++;
+            for (const slip of slips) {
+                let seen = 0, same = 0;
+                for (let i = b; i < end; i++) {
+                    const j = i + slip;
+                    if (!usable(target, i) || j < 0 || j >= other.data.length || !usable(other, j)) continue;
+                    seen++;
+                    if ((target.data[i] & 0x7F) === (other.data[j] & 0x7F)) same++;
+                }
+                if (seen >= 20 && same >= seen * 0.9) { found++; break; }
+            }
+        }
+        return blocks >= 4 ? Math.max(inPlace, found / blocks) : inPlace;
+    };
+    /**
+     * Fill `records` from the records of other recordings ([{ label, records }]); returns how many were filled. A
+     * filled record keeps its name and carries `filled_from` ({ label, name, agreement }).
+     */
+    const fillFromReferences = (records, references) => {
+        const pool = new Map();
+        for (const { label, records: list } of references) {
+            for (const other of list || []) {
+                if (!other.data || !other.data.length || other.message || other.identity_lost || !isPresentation(other.type)) continue;
+                const key = `${other.channel},${other.address},${other.data.length}`;
+                if (!pool.has(key)) pool.set(key, []);
+                pool.get(key).push({ label, other });
+            }
+        }
+        let filled = 0;
+        for (const record of records) {
+            if (!record.data || !record.data.length || record.message || record.identity_lost || !isPresentation(record.type)) continue;
+            const lost = lostCount(record);
+            if ((record.seen || 0) > REFERENCE_MAX_SEEN && !lost) continue;
+            const better = (other) => (other.intact_n || 0) > (record.intact_n || 0) ||
+                ((other.intact_n || 0) === (record.intact_n || 0) && lostCount(other) < lost && (other.seen || 0) >= (record.seen || 0));
+            let best = null, bestShare = 0;
+            for (const candidate of pool.get(`${record.channel},${record.address},${record.data.length}`) || []) {
+                if (!better(candidate.other)) continue;
+                const share = referenceAgreement(record, candidate.other);
+                if (share > bestShare || (share === bestShare && best && (candidate.other.intact_n || 0) > (best.other.intact_n || 0))) {
+                    best = candidate; bestShare = share;
+                }
+            }
+            // A single copy, never whole, is judged on what little of it is right (two different Wherehouse sale pages
+            // of one layout agree in two bytes of three)
+            const bar = (record.seen || 0) <= 1 && !record.intact_n ? REFERENCE_SINGLE_AGREEMENT : REFERENCE_AGREEMENT;
+            if (!best || bestShare < bar) continue;
+            record.data = best.other.data.slice();
+            record.present = best.other.present ? best.other.present.slice() : best.other.present;
+            record.filled_from = { label: best.label, name: recordName(best.other), agreement: Number(bestShare.toFixed(3)) };
+            filled++;
+        }
+        return filled;
     };
 
     /** Interpret every presentation record into a page (like nabts_interpret_records). */
@@ -8408,7 +9112,7 @@
     const flagsText = (record) => FLAG_LABELS.filter(([flag]) => record.flags[flag]).map(([, label]) => label).join(', ');
 
     return {
-        readT33, interpret, Player, Interpreter, pageText, pageSVG, playKeys, linkedDigits, revealPage, hasReveal,
+        readT33, fillFromReferences, interpret, interpretCaptions, Player, Interpreter, pageText, pageSVG, playKeys, linkedDigits, revealPage, hasReveal,
         decoderFonts: () => loadDecoderFonts(), recordLabel, recordName, flagsText,
         addressText, isPresentation, rgb: colorToRgb, DEFAULT_MAP, DISPLAY_H: DISPLAY_HEIGHT,
         GRIDS: { '256 × 200 (receiver)': [256, 200], '512 × 400': [512, 400], '768 × 600': [768, 600] },
